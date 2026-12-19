@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import dev.tsdroid.data.Appearance
 import dev.tsdroid.data.SettingsStore
@@ -202,8 +201,8 @@ val paletteStyles = listOf(
     "撞色甜心" to PaletteStyle.FruitSalad,
 )
 val colorSpecOptions = listOf(
-    "经典 MD3 (2021)" to ColorSpec.SpecVersion.SPEC_2021,
-    "新版 MD3E (2025)" to ColorSpec.SpecVersion.SPEC_2025,
+    "经典 MD3 (2021)" to 0,
+    "新版 MD3E (2025)" to 1,
 )
 fun parseHexColorOrNull(raw: String?): Color? {
     if (raw.isNullOrBlank()) return null
@@ -231,7 +230,8 @@ fun TsDroidTheme(
     val seedColor = parseHexColorOrNull(prefs.customAccentHex)
         ?: accents[prefs.accent.coerceIn(0, accents.lastIndex)]
     val style = paletteStyles[prefs.colorStyle.coerceIn(0, paletteStyles.lastIndex)].second
-    val spec = colorSpecOptions[prefs.colorSpec.coerceIn(0, colorSpecOptions.lastIndex)].second
+    val useExpressiveSpec = prefs.colorSpec == 1
+    val effectiveStyle = if (useExpressiveSpec && prefs.colorStyle == 0) PaletteStyle.Expressive else style
     val scheme = if (prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val base = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         if (isAmoled) base.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black) else base
@@ -240,8 +240,7 @@ fun TsDroidTheme(
             seedColor = seedColor,
             isDark = dark,
             isAmoled = isAmoled,
-            style = style,
-            specVersion = spec,
+            style = effectiveStyle,
         )
     }
     CompositionLocalProvider(LocalAppearance provides prefs, LocalNightMode provides dark) {
