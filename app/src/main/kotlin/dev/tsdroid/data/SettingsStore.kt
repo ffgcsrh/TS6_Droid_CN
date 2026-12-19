@@ -57,6 +57,7 @@ data class Appearance(
     val colorStyle: Int = 0,
     val customAccentHex: String = "",
     val dynamicColor: Boolean = false,
+    val uiStyle: Int = 0,
 )
 
 private val modeKey = intPreferencesKey("theme_mode")
@@ -72,6 +73,7 @@ private val colorSpecKey = intPreferencesKey("theme_color_spec")
 private val colorStyleKey = intPreferencesKey("theme_color_style")
 private val customAccentKey = stringPreferencesKey("theme_custom_accent_hex")
 private val dynamicColorKey = booleanPreferencesKey("theme_dynamic_color")
+private val uiStyleKey = intPreferencesKey("theme_ui_style")
 
 class SettingsStore(private val context: Context) {
     val appearance = context.settingsDataStore.data.map { p ->
@@ -89,6 +91,7 @@ class SettingsStore(private val context: Context) {
             colorStyle = (p[colorStyleKey] ?: 0).coerceIn(0, 6),
             customAccentHex = p[customAccentKey] ?: "",
             dynamicColor = p[dynamicColorKey] ?: false,
+            uiStyle = (p[uiStyleKey] ?: 0).coerceIn(0, 1),
         )
     }.distinctUntilChanged()
 
@@ -107,6 +110,7 @@ class SettingsStore(private val context: Context) {
             p[colorStyleKey] = value.colorStyle
             p[customAccentKey] = value.customAccentHex
             p[dynamicColorKey] = value.dynamicColor
+            p[uiStyleKey] = value.uiStyle
         }
     }
 
