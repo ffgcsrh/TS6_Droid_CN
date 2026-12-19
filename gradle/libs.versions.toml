@@ -17,7 +17,7 @@ junit = "4.13.2"
 # the moment the update dialog renders. 0.33.0 is the newest release compatible
 # with foundation 1.7.x. Re-check this pin whenever the compose BOM is upgraded.
 mikepenzMarkdown = "0.33.0"
-materialKolor = "4.1.1"
+materialKolor = "2.0.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
