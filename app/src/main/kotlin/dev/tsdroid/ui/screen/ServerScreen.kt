@@ -1006,6 +1006,15 @@ var scale by remember { mutableStateOf(1f) }
 var offsetX by remember { mutableStateOf(0f) }
 var offsetY by remember { mutableStateOf(0f) }
 var saving by remember { mutableStateOf(false) }
+val density = androidx.compose.ui.platform.LocalDensity.current
+val boxPx = with(density) { 216.dp.toPx() }
+fun clampOffsets(rawX: Float, rawY: Float, s: Float): Pair<Float, Float> {
+    val bmp = sourceBitmap ?: return 0f to 0f
+    val base = maxOf(boxPx / bmp.width, boxPx / bmp.height)
+    val maxX = ((bmp.width * base * s - boxPx) / 2f).coerceAtLeast(0f)
+    val maxY = ((bmp.height * base * s - boxPx) / 2f).coerceAtLeast(0f)
+    return rawX.coerceIn(-maxX, maxX) to rawY.coerceIn(-maxY, maxY)
+}
 
 AlertDialog(
 onDismissRequest = { if (!saving) onDismiss() },
@@ -1026,9 +1035,9 @@ modifier = Modifier
 .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
 .pointerInput(sourceBitmap) {
 detectTransformGestures { _, pan, zoom, _ ->
-scale = (scale * zoom).coerceIn(1f, 4f)
-offsetX = (offsetX + pan.x).coerceIn(-300f, 300f)
-offsetY = (offsetY + pan.y).coerceIn(-300f, 300f)
+val nextScale = (scale * zoom).coerceIn(1f, 4f)
+val (cx, cy) = clampOffsets(offsetX + pan.x, offsetY + pan.y, nextScale)
+scale = nextScale; offsetX = cx; offsetY = cy
 }
 },
 contentAlignment = Alignment.Center
@@ -1050,7 +1059,7 @@ translationY = offsetY
 Text("拖动调整位置，双指或滑条缩放", style = MaterialTheme.typography.bodySmall)
 Slider(
 value = scale,
-onValueChange = { scale = it },
+onValueChange = { nextScale -> val (cx, cy) = clampOffsets(offsetX, offsetY, nextScale); scale = nextScale; offsetX = cx; offsetY = cy },
 valueRange = 1f..4f
 )
 }
