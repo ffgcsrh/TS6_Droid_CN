@@ -225,45 +225,60 @@ R.string.app_theme -> {
     var showStyleMenu by remember { mutableStateOf(false) }
     var showSpecMenu by remember { mutableStateOf(false) }
     var showUiStyleMenu by remember { mutableStateOf(false) }
-val appWallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-    
-    if (uri != null) {
-scope.launch {
-val result = withContext(Dispatchers.IO) {
-saveScaledImageAndExtractSeed(context, uri, "custom_wallpaper.jpg", extractSeed = true)
-}
-if (result != null) {
-update(
-prefs.copy(
-appWallpaperPath = result.first,
-wallpaperSeedHex = result.second ?: prefs.wallpaperSeedHex,
-seedFromWallpaper = if (result.second != null) true else prefs.seedFromWallpaper,
-dynamicColor = false,
-)
-)
-} else {
-Toast.makeText(context, "读取壁纸失败", Toast.LENGTH_SHORT).show()
-}
-}
-}
-}
-val chatWallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-if (uri != null) {
-scope.launch {
-val result = withContext(Dispatchers.IO) {
-saveScaledImageAndExtractSeed(context, uri, "custom_chat_bg.jpg", extractSeed = false)
-}
-if (result != null) {
-update(prefs.copy(chatWallpaperPath = result.first))
-} else {
-Toast.makeText(context, "读取聊天背景失败", Toast.LENGTH_SHORT).show()
-}
-}
-}
-}
-   var draftRadius by remember(prefs.radius) { mutableStateOf(prefs.radius.toFloat()) }
+    var draftRadius by remember(prefs.radius) { mutableStateOf(prefs.radius.toFloat()) }
+    var draftDim by remember(prefs.wallpaperDim) { mutableStateOf(prefs.wallpaperDim.toFloat()) }
+    var draftBlur by remember(prefs.wallpaperBlur) { mutableStateOf(prefs.wallpaperBlur.toFloat()) }
     val customColor = parseHexColorOrNull(prefs.customAccentHex)
 
+    val appWallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val oldPath = prefs.appWallpaperPath
+                val result = withContext(Dispatchers.IO) {
+                    val name = "custom_wallpaper_${System.currentTimeMillis()}.jpg"
+                    val saved = saveScaledImageAndExtractSeed(context, uri, name, extractSeed = true)
+                    if (saved != null && oldPath.isNotBlank() && oldPath != saved.first) {
+                        runCatching { File(oldPath).delete() }
+                    }
+                    saved
+                }
+                if (result != null) {
+                    update(
+                        prefs.copy(
+                            appWallpaperPath = result.first,
+                            wallpaperSeedHex = result.second ?: prefs.wallpaperSeedHex,
+                            seedFromWallpaper = if (result.second != null) true else prefs.seedFromWallpaper,
+                            dynamicColor = false,
+                        )
+                    )
+                } else {
+                    Toast.makeText(context, "读取壁纸失败", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    val chatWallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val oldPath = prefs.chatWallpaperPath
+                val result = withContext(Dispatchers.IO) {
+                    val name = "custom_chat_bg_${System.currentTimeMillis()}.jpg"
+                    val saved = saveScaledImageAndExtractSeed(context, uri, name, extractSeed = false)
+                    if (saved != null && oldPath.isNotBlank() && oldPath != saved.first) {
+                        runCatching { File(oldPath).delete() }
+                    }
+                    saved
+                }
+                if (result != null) {
+                    update(prefs.copy(chatWallpaperPath = result.first))
+                } else {
+                    Toast.makeText(context, "读取聊天背景失败", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    // 顶部：无文字极简实时预览图
     ThemeMiniPreview(
         radiusDp = draftRadius.roundToInt(),
         useGradient = prefs.gradient,
@@ -271,50 +286,34 @@ Toast.makeText(context, "读取聊天背景失败", Toast.LENGTH_SHORT).show()
         modifier = Modifier.align(Alignment.CenterHorizontally)
     )
 
+    // 卡片 1：界面风格、显示模式与圆角
     AppCard(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
-            Row(
-                Modifier.fillMaxWidth().clickable { showUiStyleMenu = true }.padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { showUiStyleMenu = true }.padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text("界面风格", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "切换组件外观材质与层级",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        if (prefs.uiStyle == 1) "Material 3" else "液态玻璃",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
-                Text(
-                    if (prefs.uiStyle == 1) "Material 3" else "液态玻璃",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                DropdownMenu(expanded = showUiStyleMenu, onDismissRequest = { showUiStyleMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("液态玻璃（TS6 默认）") },
+                        onClick = { update(prefs.copy(uiStyle = 0, liquid = true, gradient = true)); showUiStyleMenu = false }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Material 3（实心层级）") },
+                        onClick = { update(prefs.copy(uiStyle = 1, liquid = false, gradient = false)); showUiStyleMenu = false }
+                    )
+                }
             }
-            DropdownMenu(expanded = showUiStyleMenu, onDismissRequest = { showUiStyleMenu = false }) {
-                DropdownMenuItem(
-                    text = { Text("液态玻璃（TS6 默认）") },
-                    onClick = {
-                        update(prefs.copy(uiStyle = 0, liquid = true, gradient = true))
-                        showUiStyleMenu = false
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Material 3（实心层级）") },
-                    onClick = {
-                        update(prefs.copy(uiStyle = 1, liquid = false, gradient = false))
-                        showUiStyleMenu = false
-                    }
-                )
-            }
-        }
-    }
-
-    AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(stringResource(R.string.theme_mode), style = MaterialTheme.typography.labelLarge)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val modes = listOf(
                     stringResource(R.string.theme_system),
                     stringResource(R.string.theme_light),
@@ -329,7 +328,23 @@ Toast.makeText(context, "读取聊天背景失败", Toast.LENGTH_SHORT).show()
                     )
                 }
             }
-            Text(stringResource(R.string.theme_accent), style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.theme_radius), style = MaterialTheme.typography.labelLarge)
+                Text("${draftRadius.roundToInt()} dp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            Slider(
+                value = draftRadius,
+                onValueChange = { draftRadius = it },
+                onValueChangeFinished = { update(prefs.copy(radius = draftRadius.roundToInt())) },
+                valueRange = 12f..30f
+            )
+        }
+    }
+
+    // 卡片 2：配色方案（三色球 + 彩虹选色 + 风格/标准）
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.theme_accent), style = MaterialTheme.typography.titleMedium)
             val names = listOf(
                 stringResource(R.string.theme_blue),
                 stringResource(R.string.theme_violet),
@@ -345,12 +360,14 @@ Toast.makeText(context, "读取聊天背景失败", Toast.LENGTH_SHORT).show()
             ) {
                 accents.forEachIndexed { i, color ->
                     val name = names.getOrElse(i) { "颜色${i + 1}" }
-                    val selected = !prefs.dynamicColor && customColor == null && prefs.accent == i
+                    val selected = !prefs.dynamicColor && !prefs.seedFromWallpaper && customColor == null && prefs.accent == i
                     TriToneAccentBall(
                         seed = color,
                         selected = selected,
                         contentDescription = name,
-                        onClick = { update(prefs.copy(accent = i, customAccentHex = "", dynamicColor = false)) }
+                        onClick = {
+                            update(prefs.copy(accent = i, customAccentHex = "", dynamicColor = false, seedFromWallpaper = false))
+                        }
                     )
                 }
                 Box(
@@ -374,33 +391,18 @@ Toast.makeText(context, "读取聊天背景失败", Toast.LENGTH_SHORT).show()
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                SettingsSwitchRow("跟随壁纸取色", prefs.dynamicColor) {
-                    update(prefs.copy(dynamicColor = it))
+                SettingsSwitchRow("跟随系统壁纸取色", prefs.dynamicColor) {
+                    update(prefs.copy(dynamicColor = it, seedFromWallpaper = if (it) false else prefs.seedFromWallpaper))
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(stringResource(R.string.theme_radius), style = MaterialTheme.typography.labelLarge)
-                Text("${draftRadius.roundToInt()} dp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (prefs.appWallpaperPath.isNotBlank()) {
+                SettingsSwitchRow("跟随软件壁纸取色", prefs.seedFromWallpaper) {
+                    update(prefs.copy(seedFromWallpaper = it, dynamicColor = if (it) false else prefs.dynamicColor))
+                }
             }
-            Slider(
-                value = draftRadius,
-                onValueChange = { draftRadius = it },
-                onValueChangeFinished = { update(prefs.copy(radius = draftRadius.roundToInt())) },
-                valueRange = 12f..30f
-            )
-        }
-    }
-
-    AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
             Box(Modifier.fillMaxWidth()) {
                 Row(
-                    Modifier.fillMaxWidth().clickable { showStyleMenu = true }.padding(vertical = 12.dp),
+                    Modifier.fillMaxWidth().clickable { showStyleMenu = true }.padding(vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -422,7 +424,7 @@ Toast.makeText(context, "读取聊天背景失败", Toast.LENGTH_SHORT).show()
             }
             Box(Modifier.fillMaxWidth()) {
                 Row(
-                    Modifier.fillMaxWidth().clickable { showSpecMenu = true }.padding(vertical = 12.dp),
+                    Modifier.fillMaxWidth().clickable { showSpecMenu = true }.padding(vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -444,62 +446,81 @@ Toast.makeText(context, "读取聊天背景失败", Toast.LENGTH_SHORT).show()
             }
         }
     }
-AppCard(Modifier.fillMaxWidth()) {
-Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-Text("自设壁纸与背景", style = MaterialTheme.typography.titleMedium)
-Row(
-Modifier.fillMaxWidth(),
-horizontalArrangement = Arrangement.SpaceBetween,
-verticalAlignment = Alignment.CenterVertically
-) {
-Text(
-if (prefs.appWallpaperPath.isNotBlank()) "主页壁纸：已设置" else "主页壁纸：默认",
-style = MaterialTheme.typography.bodyMedium
-)
-Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-TextButton(onClick = { appWallpaperPicker.launch("image/*") }) { Text("选择图片") }
-if (prefs.appWallpaperPath.isNotBlank()) {
-TextButton(onClick = {
-runCatching { File(prefs.appWallpaperPath).delete() }
-update(prefs.copy(appWallpaperPath = "", seedFromWallpaper = false, wallpaperSeedHex = ""))
-}) { Text("清除") }
-}
-}
-}
-if (prefs.appWallpaperPath.isNotBlank()) {
-SettingsSwitchRow("根据软件壁纸取色", prefs.seedFromWallpaper) {
-update(prefs.copy(seedFromWallpaper = it, dynamicColor = if (it) false else prefs.dynamicColor))
-}
-}
-Row(
-Modifier.fillMaxWidth(),
-horizontalArrangement = Arrangement.SpaceBetween,
-verticalAlignment = Alignment.CenterVertically
-) {
-Text(
-if (prefs.chatWallpaperPath.isNotBlank()) "聊天背景图：已设置" else "聊天背景图：使用下方涂鸦",
-style = MaterialTheme.typography.bodyMedium
-)
-Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-TextButton(onClick = { chatWallpaperPicker.launch("image/*") }) { Text("选择图片") }
-if (prefs.chatWallpaperPath.isNotBlank()) {
-TextButton(onClick = {
-runCatching { File(prefs.chatWallpaperPath).delete() }
-update(prefs.copy(chatWallpaperPath = ""))
-}) { Text("清除") }
-}
-}
-}
-}
-}
 
+    // 卡片 3：壁纸与背景（合并主页壁纸 + 遮罩/模糊 + 聊天背景）
     AppCard(Modifier.fillMaxWidth()) {
-        ChatPatternPicker(prefs.chatPattern) { update(prefs.copy(chatPattern = it)) }
+        Column(Modifier.padding(top = 6.dp, bottom = 4.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("主页壁纸", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { appWallpaperPicker.launch("image/*") }) { Text("选择图片") }
+                    if (prefs.appWallpaperPath.isNotBlank()) {
+                        TextButton(onClick = {
+                            runCatching { File(prefs.appWallpaperPath).delete() }
+                            update(prefs.copy(appWallpaperPath = "", seedFromWallpaper = false, wallpaperSeedHex = ""))
+                        }) { Text("清除") }
+                    }
+                }
+            }
+            if (prefs.appWallpaperPath.isNotBlank() || prefs.chatWallpaperPath.isNotBlank()) {
+                Column(Modifier.padding(horizontal = 14.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("壁纸遮罩", style = MaterialTheme.typography.labelLarge)
+                        Text("${draftDim.roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Slider(
+                        value = draftDim,
+                        onValueChange = { draftDim = it },
+                        onValueChangeFinished = { update(prefs.copy(wallpaperDim = draftDim.roundToInt())) },
+                        valueRange = 0f..80f
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("壁纸模糊", style = MaterialTheme.typography.labelLarge)
+                            Text("${draftBlur.roundToInt()} dp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(
+                            value = draftBlur,
+                            onValueChange = { draftBlur = it },
+                            onValueChangeFinished = { update(prefs.copy(wallpaperBlur = draftBlur.roundToInt())) },
+                            valueRange = 0f..24f
+                        )
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("聊天相册背景", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { chatWallpaperPicker.launch("image/*") }) {
+                        Text(if (prefs.chatWallpaperPath.isNotBlank()) "更换图片" else "相册选图")
+                    }
+                    if (prefs.chatWallpaperPath.isNotBlank()) {
+                        TextButton(onClick = {
+                            runCatching { File(prefs.chatWallpaperPath).delete() }
+                            update(prefs.copy(chatWallpaperPath = ""))
+                        }) { Text("清除") }
+                    }
+                }
+            }
+            ChatPatternPicker(prefs.chatPattern) {
+                update(prefs.copy(chatPattern = it, chatWallpaperPath = ""))
+            }
+        }
     }
+
+    // 卡片 4：视觉与动效开关
     AppCard(Modifier.fillMaxWidth()) {
         Column {
             SettingsSwitchRow(stringResource(R.string.theme_gradient), prefs.gradient) {
-                update(prefs.copy(gradient = it, uiStyle = if (it) prefs.uiStyle else prefs.uiStyle))
+                update(prefs.copy(gradient = it))
             }
             SettingsSwitchRow(stringResource(R.string.theme_water), prefs.liquid) {
                 update(prefs.copy(liquid = it, uiStyle = if (it) 0 else 1))
@@ -516,14 +537,13 @@ update(prefs.copy(chatWallpaperPath = ""))
             onDismiss = { showCustomHexDialog = false },
             onConfirm = { picked ->
                 val hex = "#%06X".format(picked.toArgb() and 0xFFFFFF)
-                update(prefs.copy(customAccentHex = hex, dynamicColor = false))
+                update(prefs.copy(customAccentHex = hex, dynamicColor = false, seedFromWallpaper = false))
                 showCustomHexDialog = false
             }
         )
     }
 }
-
-                    R.string.overlay_title -> {
+                R.string.overlay_title -> {
                         AppCard(Modifier.fillMaxWidth()) {
                             Column {
                                 // 悬浮窗
