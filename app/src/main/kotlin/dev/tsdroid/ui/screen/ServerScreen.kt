@@ -1,4 +1,20 @@
 package dev.tsdroid.ui.screen
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Paint as AndroidPaint
+import android.graphics.RectF
+import android.net.Uri
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Slider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import java.io.File
+import java.io.FileOutputStream
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -178,9 +194,24 @@ fun ServerScreen(
     val roomName = channels.find { it.id == roomId }?.name ?: stringResource(R.string.tab_channel)
     val myUid = users.firstOrNull { it.id == viewModel.myClientId }?.uid
     val avatarBusy by viewModel.avatarBusy.collectAsStateWithLifecycle()
-    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null && !myUid.isNullOrEmpty()) viewModel.changeAvatar(uri, myUid)
-    }
+    var pendingAvatarUri by remember { mutableStateOf<Uri?>(null) }
+val avatarScope = rememberCoroutineScope()
+val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+if (uri != null && !myUid.isNullOrEmpty()) pendingAvatarUri = uri
+}
+if (pendingAvatarUri != null && !myUid.isNullOrEmpty()) {
+AvatarCropDialog(
+sourceUri = pendingAvatarUri!!,
+onDismiss = { pendingAvatarUri = null },
+onConfirm = { croppedFile ->
+val targetUid = myUid
+pendingAvatarUri = null
+avatarScope.launch {
+viewModel.changeAvatar(Uri.fromFile(croppedFile), targetUid)
+}
+}
+)
+}
 
     // 密聊 target list lives in the manager singleton; reading its Compose state
     // here is what repaints the indicators when a target is added or dropped.
@@ -952,4 +983,113 @@ private fun whisperTargetLabel(
         }
     }
     return names.joinToString(", ")
+}
+@Composable
+private fun AvatarCropDialog(
+sourceUri: Uri,
+onDismiss: () -> Unit,
+onConfirm: (File) -> Unit,
+) {
+val context = androidx.compose.ui.platform.LocalContext.current
+val scope = rememberCoroutineScope()
+val sourceBitmap = remember(sourceUri) {
+runCatching {
+val bytes = context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() } ?: return@runCatching null
+val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+var sample = 1
+while (bounds.outWidth / sample > 1200 || bounds.outHeight / sample > 1200) sample *= 2
+BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+}.getOrNull()
+}
+var scale by remember { mutableStateOf(1f) }
+var offsetX by remember { mutableStateOf(0f) }
+var offsetY by remember { mutableStateOf(0f) }
+var saving by remember { mutableStateOf(false) }
+
+AlertDialog(
+onDismissRequest = { if (!saving) onDismiss() },
+title = { Text("裁剪头像") },
+text = {
+Column(
+horizontalAlignment = Alignment.CenterHorizontally,
+verticalArrangement = Arrangement.spacedBy(12.dp)
+) {
+if (sourceBitmap == null) {
+Text("无法读取所选图片")
+} else {
+Box(
+modifier = Modifier
+.size(216.dp)
+.clip(CircleShape)
+.background(MaterialTheme.colorScheme.surfaceContainerHighest)
+.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+.pointerInput(sourceBitmap) {
+detectTransformGestures { _, pan, zoom, _ ->
+scale = (scale * zoom).coerceIn(1f, 4f)
+offsetX = (offsetX + pan.x).coerceIn(-300f, 300f)
+offsetY = (offsetY + pan.y).coerceIn(-300f, 300f)
+}
+},
+contentAlignment = Alignment.Center
+) {
+Image(
+bitmap = sourceBitmap.asImageBitmap(),
+contentDescription = null,
+contentScale = ContentScale.Crop,
+modifier = Modifier
+.fillMaxSize()
+.graphicsLayer(
+scaleX = scale,
+scaleY = scale,
+translationX = offsetX,
+translationY = offsetY
+)
+)
+}
+Text("拖动调整位置，双指或滑条缩放", style = MaterialTheme.typography.bodySmall)
+Slider(
+value = scale,
+onValueChange = { scale = it },
+valueRange = 1f..4f
+)
+}
+}
+},
+confirmButton = {
+TextButton(
+enabled = sourceBitmap != null && !saving,
+onClick = {
+val bmp = sourceBitmap ?: return@TextButton
+saving = true
+scope.launch {
+val out = withContext(Dispatchers.IO) {
+val size = 512
+val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+val canvas = AndroidCanvas(result)
+val baseScale = maxOf(size.toFloat() / bmp.width, size.toFloat() / bmp.height)
+val drawW = bmp.width * baseScale * scale
+val drawH = bmp.height * baseScale * scale
+val density = context.resources.displayMetrics.density
+val dxPx = offsetX * (size / (216f * density))
+val dyPx = offsetY * (size / (216f * density))
+val left = (size - drawW) / 2f + dxPx
+val top = (size - drawH) / 2f + dyPx
+val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG or AndroidPaint.FILTER_BITMAP_FLAG)
+canvas.drawBitmap(bmp, null, RectF(left, top, left + drawW, top + drawH), paint)
+val file = File(context.cacheDir, "avatar_cropped.jpg")
+FileOutputStream(file).use { result.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+result.recycle()
+file
+}
+saving = false
+onConfirm(out)
+}
+}
+) { Text(if (saving) "处理中…" else "使用此头像") }
+},
+dismissButton = {
+TextButton(enabled = !saving, onClick = onDismiss) { Text("取消") }
+}
+)
 }
