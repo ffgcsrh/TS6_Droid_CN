@@ -18,6 +18,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -837,26 +840,98 @@ private fun ActiveSessionCard(resume: () -> Unit, chat: () -> Unit) {
     val channels by client.channels.collectAsStateWithLifecycle()
     val room = users.firstOrNull { it.id == client.clientId }?.channelId
     val name = channels.firstOrNull { it.id == room }?.name
-    AppCard(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary.copy(alpha = .06f)).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Icon(AppIcons.Channel, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.session_running), style = MaterialTheme.typography.labelMedium)
-            }
-            Text(info?.name ?: stringResource(R.string.server), fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (name != null) {
-                Text("$name · ${users.count { it.channelId == room }}", style = MaterialTheme.typography.bodyMedium)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = resume, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.session_here))
+    val prefs = LocalAppearance.current
+    val colors = MaterialTheme.colorScheme
+    val glass = prefs.uiStyle == 0 && prefs.liquid
+    val alpha = (prefs.uiOpacity / 100f).coerceIn(0.45f, 1f)
+    val shape = RoundedCornerShape(prefs.radius.dp)
+    if (prefs.sessionAccentFill) {
+        val container = colors.primaryContainer.copy(alpha = alpha)
+        val ink = colors.onPrimaryContainer
+        val borderMod = when {
+            !prefs.cardBorder -> Modifier
+            glass -> Modifier.border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.36f),
+                        colors.primary.copy(alpha = 0.25f),
+                    )
+                ),
+                shape,
+            )
+            else -> Modifier.border(1.dp, colors.primary.copy(alpha = 0.35f), shape)
+        }
+        val highlightMod = if (glass) {
+            Modifier.background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)
+                ),
+                shape,
+            )
+        } else Modifier
+        CompositionLocalProvider(LocalContentColor provides ink) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(shape)
+                    .background(container, shape)
+                    .then(highlightMod)
+                    .then(borderMod)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(AppIcons.Channel, null, Modifier.size(18.dp), tint = ink)
+                    Text(stringResource(R.string.session_running), style = MaterialTheme.typography.labelMedium, color = ink)
                 }
-                FilledTonalButton(onClick = chat, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Icon(AppIcons.Sms, stringResource(R.string.group_chat))
+                Text(info?.name ?: stringResource(R.string.server), fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, color = ink)
+                if (name != null) {
+                    Text("$name · ${users.count { it.channelId == room }}", style = MaterialTheme.typography.bodyMedium, color = ink)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = resume,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
+                    ) {
+                        Text(stringResource(R.string.session_here))
+                    }
+                    FilledTonalButton(
+                        onClick = chat,
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = ink.copy(alpha = 0.14f),
+                            contentColor = ink,
+                        ),
+                    ) {
+                        Icon(AppIcons.Sms, stringResource(R.string.group_chat))
+                    }
+                }
+            }
+        }
+    } else {
+        AppCard(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().background(colors.primary.copy(alpha = .06f)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(AppIcons.Channel, null, Modifier.size(18.dp), tint = colors.primary)
+                    Text(stringResource(R.string.session_running), style = MaterialTheme.typography.labelMedium)
+                }
+                Text(info?.name ?: stringResource(R.string.server), fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (name != null) {
+                    Text("$name · ${users.count { it.channelId == room }}", style = MaterialTheme.typography.bodyMedium)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = resume, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.session_here))
+                    }
+                    FilledTonalButton(onClick = chat, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                        Icon(AppIcons.Sms, stringResource(R.string.group_chat))
+                    }
                 }
             }
         }
