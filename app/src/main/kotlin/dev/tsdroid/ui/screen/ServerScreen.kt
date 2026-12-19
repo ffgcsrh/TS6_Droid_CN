@@ -1009,11 +1009,8 @@ var saving by remember { mutableStateOf(false) }
 val density = androidx.compose.ui.platform.LocalDensity.current
 val boxPx = with(density) { 216.dp.toPx() }
 fun clampOffsets(rawX: Float, rawY: Float, s: Float): Pair<Float, Float> {
-    val bmp = sourceBitmap ?: return 0f to 0f
-    val base = maxOf(boxPx / bmp.width, boxPx / bmp.height)
-    val maxX = ((bmp.width * base * s - boxPx) / 2f).coerceAtLeast(0f)
-    val maxY = ((bmp.height * base * s - boxPx) / 2f).coerceAtLeast(0f)
-    return rawX.coerceIn(-maxX, maxX) to rawY.coerceIn(-maxY, maxY)
+   val maxOffset = ((boxPx * s - boxPx) / 2f).coerceAtLeast(0f)
+    return rawX.coerceIn(-maxOffset, maxOffset) to rawY.coerceIn(-maxOffset, maxOffset)
 }
 
 AlertDialog(
