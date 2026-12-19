@@ -34,6 +34,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -228,6 +232,7 @@ R.string.app_theme -> {
     var draftRadius by remember(prefs.radius) { mutableStateOf(prefs.radius.toFloat()) }
     var draftDim by remember(prefs.wallpaperDim) { mutableStateOf(prefs.wallpaperDim.toFloat()) }
     var draftBlur by remember(prefs.wallpaperBlur) { mutableStateOf(prefs.wallpaperBlur.toFloat()) }
+    var draftUiOpacity by remember(prefs.uiOpacity) { mutableStateOf(prefs.uiOpacity.toFloat()) }
     val customColor = parseHexColorOrNull(prefs.customAccentHex)
 
     val appWallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -282,36 +287,33 @@ R.string.app_theme -> {
     ThemeMiniPreview(
         radiusDp = draftRadius.roundToInt(),
         useGradient = prefs.gradient,
-        useLiquid = prefs.liquid,
+        useLiquid = prefs.uiStyle == 0 && prefs.liquid,
+        wallpaperPath = prefs.appWallpaperPath,
+        wallpaperDim = draftDim.roundToInt(),
+        wallpaperBlur = draftBlur.roundToInt(),
+        uiOpacity = draftUiOpacity.roundToInt(),
+        cardBorder = prefs.cardBorder,
+        sessionAccentFill = prefs.sessionAccentFill,
         modifier = Modifier.align(Alignment.CenterHorizontally)
     )
 
     // 卡片 1：界面风格、显示模式与圆角
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.fillMaxWidth().clickable { showUiStyleMenu = true }.padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("界面风格", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (prefs.uiStyle == 1) "Material 3" else "液态玻璃",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                DropdownMenu(expanded = showUiStyleMenu, onDismissRequest = { showUiStyleMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("液态玻璃（TS6 默认）") },
-                        onClick = { update(prefs.copy(uiStyle = 0, liquid = true, gradient = true)); showUiStyleMenu = false }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Material 3（实心层级）") },
-                        onClick = { update(prefs.copy(uiStyle = 1, liquid = false, gradient = false)); showUiStyleMenu = false }
-                    )
-                }
+            Text("界面风格", style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = prefs.uiStyle == 0,
+                    onClick = { update(prefs.copy(uiStyle = 0, liquid = true, gradient = true)) },
+                    label = { Text("液态玻璃") },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = prefs.uiStyle == 1,
+                    onClick = { update(prefs.copy(uiStyle = 1, liquid = false, gradient = false)) },
+                    label = { Text("Material 3") },
+                    modifier = Modifier.weight(1f)
+                )
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val modes = listOf(
@@ -516,14 +518,32 @@ R.string.app_theme -> {
         }
     }
 
-    // 卡片 4：视觉与动效开关
+    // 卡片 4：材质、描边与动效
     AppCard(Modifier.fillMaxWidth()) {
-        Column {
+        Column(Modifier.padding(bottom = 4.dp)) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("界面透明度", style = MaterialTheme.typography.labelLarge)
+                    Text("${draftUiOpacity.roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                Slider(
+                    value = draftUiOpacity,
+                    onValueChange = { draftUiOpacity = it },
+                    onValueChangeFinished = { update(prefs.copy(uiOpacity = draftUiOpacity.roundToInt())) },
+                    valueRange = 35f..100f
+                )
+            }
+            SettingsSwitchRow("卡片高光描边", prefs.cardBorder) {
+                update(prefs.copy(cardBorder = it))
+            }
+            SettingsSwitchRow("会话卡片强调色填充", prefs.sessionAccentFill) {
+                update(prefs.copy(sessionAccentFill = it))
+            }
             SettingsSwitchRow(stringResource(R.string.theme_gradient), prefs.gradient) {
                 update(prefs.copy(gradient = it))
             }
             SettingsSwitchRow(stringResource(R.string.theme_water), prefs.liquid) {
-                update(prefs.copy(liquid = it, uiStyle = if (it) 0 else 1))
+                update(prefs.copy(liquid = it))
             }
             SettingsSwitchRow(stringResource(R.string.theme_motion), prefs.reducedMotion) {
                 update(prefs.copy(reducedMotion = it))
@@ -1132,53 +1152,97 @@ private fun ThemeMiniPreview(
     radiusDp: Int,
     useGradient: Boolean,
     useLiquid: Boolean,
+    wallpaperPath: String,
+    wallpaperDim: Int,
+    wallpaperBlur: Int,
+    uiOpacity: Int,
+    cardBorder: Boolean,
+    sessionAccentFill: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val cardCorner = RoundedCornerShape((radiusDp * 0.62f).coerceIn(8f, 18f).dp)
-    val bgTop = if (useGradient) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background
-    val bgBottom = MaterialTheme.colorScheme.background
-    val cardBg = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (useLiquid) 0.78f else 1f)
-    val primary = MaterialTheme.colorScheme.primary
-    val onSurface = MaterialTheme.colorScheme.onSurface
+    val outerShape = RoundedCornerShape(24.dp)
+    val colors = MaterialTheme.colorScheme
+    val alpha = (uiOpacity / 100f).coerceIn(0.35f, 1f)
+    val bgTop = if (useGradient) colors.primaryContainer else colors.background
+    val bgBottom = colors.background
+    val cardBg = (if (useLiquid) colors.surfaceContainer else colors.surfaceContainerHigh).copy(alpha = alpha)
+    val sessionBg = if (sessionAccentFill) {
+        colors.primaryContainer.copy(alpha = if (useLiquid) alpha else alpha.coerceAtLeast(0.88f))
+    } else cardBg
+    val sessionInk = if (sessionAccentFill) colors.onPrimaryContainer else colors.onSurface
+    val cardStroke = if (cardBorder) {
+        Modifier.border(
+            0.8.dp,
+            if (useLiquid) Color.White.copy(alpha = 0.35f) else colors.outlineVariant.copy(alpha = 0.65f),
+            cardCorner,
+        )
+    } else Modifier
+    val wallBitmap by produceState<Bitmap?>(initialValue = null, wallpaperPath) {
+        value = if (wallpaperPath.isBlank()) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val f = File(wallpaperPath)
+                if (!f.exists()) return@runCatching null
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(f.absolutePath, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > 480 || bounds.outHeight / sample > 720) sample *= 2
+                BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+            }.getOrNull()
+        }
+    }
 
     Box(
         modifier = modifier
             .size(width = 152.dp, height = 248.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(outerShape)
             .background(Brush.verticalGradient(listOf(bgTop, bgBottom, bgBottom)))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
-            .padding(horizontal = 12.dp, vertical = 14.dp)
+            .border(1.dp, colors.outlineVariant, outerShape)
     ) {
-        Column(Modifier.fillMaxSize()) {
+        wallBitmap?.let { bmp ->
+            val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && wallpaperBlur > 0) {
+                Modifier.blur((wallpaperBlur * 0.45f).dp)
+            } else Modifier
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().then(blurMod)
+            )
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = (wallpaperDim / 100f).coerceIn(0f, 0.8f)))
+            )
+        }
+        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 14.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(width = 58.dp, height = 10.dp).clip(CircleShape).background(onSurface.copy(alpha = 0.72f)))
+                Box(Modifier.size(width = 58.dp, height = 10.dp).clip(CircleShape).background(colors.onSurface.copy(alpha = 0.78f)))
                 Box(Modifier.size(20.dp).clip(CircleShape).background(cardBg))
             }
-            Spacer(Modifier.height(14.dp))
-            Box(Modifier.size(width = 36.dp, height = 7.dp).clip(CircleShape).background(onSurface.copy(alpha = 0.35f)))
-            Spacer(Modifier.height(7.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(cardCorner).background(cardBg).padding(horizontal = 9.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Spacer(Modifier.height(12.dp))
+            Column(
+                Modifier.fillMaxWidth().clip(cardCorner).background(sessionBg).then(cardStroke).padding(9.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(Modifier.size(22.dp).clip(CircleShape).background(primary.copy(alpha = 0.85f)))
-                Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(onSurface.copy(alpha = 0.45f)))
-                Box(Modifier.size(width = 28.dp, height = 16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer))
+                Box(Modifier.size(width = 46.dp, height = 6.dp).clip(CircleShape).background(sessionInk.copy(alpha = 0.65f)))
+                Box(Modifier.size(width = 76.dp, height = 9.dp).clip(CircleShape).background(sessionInk.copy(alpha = 0.9f)))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.weight(1f).height(14.dp).clip(CircleShape).background(colors.primary))
+                    Box(Modifier.size(width = 20.dp, height = 14.dp).clip(CircleShape).background(sessionInk.copy(alpha = 0.18f)))
+                }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Row(
-                Modifier.fillMaxWidth().clip(cardCorner).background(cardBg.copy(alpha = if (useLiquid) 0.55f else 0.75f)).padding(horizontal = 9.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().clip(cardCorner).background(cardBg).then(cardStroke).padding(horizontal = 9.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)))
-                Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(onSurface.copy(alpha = 0.32f)))
-                Box(Modifier.size(width = 28.dp, height = 16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer))
+                Box(Modifier.size(20.dp).clip(CircleShape).background(colors.primary.copy(alpha = 0.85f)))
+                Box(Modifier.weight(1f).height(7.dp).clip(CircleShape).background(colors.onSurface.copy(alpha = 0.48f)))
+                Box(Modifier.size(width = 24.dp, height = 14.dp).clip(CircleShape).background(colors.secondaryContainer))
             }
             Spacer(Modifier.weight(1f))
             Row(
@@ -1186,12 +1250,12 @@ private fun ThemeMiniPreview(
                     .align(Alignment.CenterHorizontally)
                     .clip(CircleShape)
                     .background(cardBg)
-                    .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    .then(if (cardBorder) Modifier.border(0.7.dp, if (useLiquid) Color.White.copy(alpha = 0.4f) else colors.outlineVariant, CircleShape) else Modifier)
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Box(Modifier.size(width = 40.dp, height = 18.dp).clip(CircleShape).background(primary))
-                Box(Modifier.size(width = 40.dp, height = 18.dp).clip(CircleShape).background(onSurface.copy(alpha = 0.14f)))
+                Box(Modifier.size(width = 40.dp, height = 18.dp).clip(CircleShape).background(colors.primary))
+                Box(Modifier.size(width = 40.dp, height = 18.dp).clip(CircleShape).background(colors.onSurface.copy(alpha = 0.14f)))
             }
         }
     }
