@@ -151,7 +151,8 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.mikepenz.markdown.m3)
     debugImplementation(libs.androidx.ui.tooling)
-
+    implementation(libs.materialKolor)
+    
     testImplementation(libs.junit)
 }
 
