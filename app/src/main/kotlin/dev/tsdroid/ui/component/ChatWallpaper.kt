@@ -1,5 +1,7 @@
 package dev.tsdroid.ui.component
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -11,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,8 +23,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,6 +36,7 @@ import dev.tsdroid.han.R
 import dev.tsdroid.ui.icon.AppIcons
 import dev.tsdroid.ui.theme.LocalAppearance
 import dev.tsdroid.ui.theme.LocalNightMode
+import java.io.File
 
 private data class Wallpaper(
     val label: Int,
@@ -72,6 +78,26 @@ internal fun ChatWallpaper(pattern: ChatPattern, modifier: Modifier = Modifier, 
     val dark = LocalNightMode.current
     val palette = if (dark) spec.dark else spec.light
     val base = MaterialTheme.colorScheme.background
+    val customPath = if (!sample) LocalAppearance.current.chatWallpaperPath else ""
+    val customBitmap = remember(customPath) {
+        if (customPath.isNotBlank() && File(customPath).exists()) {
+            runCatching { BitmapFactory.decodeFile(customPath)?.asImageBitmap() }.getOrNull()
+        } else null
+    }
+    if (customBitmap != null) {
+        Box(modifier.background(base)) {
+            Image(
+                bitmap = customBitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                Modifier.fillMaxSize().background((if (dark) Color.Black else Color.White).copy(alpha = if (dark) 0.32f else 0.24f))
+            )
+        }
+        return
+    }
     val gradient = LocalAppearance.current.gradient && palette.isNotEmpty()
     val icons = spec.icons.map { rememberVectorPainter(it) }
     val ink = ColorFilter.tint((if (dark) Color.White else Color(0xFF163853))
