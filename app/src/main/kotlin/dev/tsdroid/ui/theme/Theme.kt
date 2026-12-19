@@ -1,9 +1,12 @@
 package dev.tsdroid.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,6 +20,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.rememberDynamicColorScheme
 import dev.tsdroid.data.Appearance
 import dev.tsdroid.data.SettingsStore
 import kotlin.math.roundToInt
@@ -178,7 +184,38 @@ fun generateColorScheme(seed: Color, isDark: Boolean): androidx.compose.material
 
 val LocalAppearance = staticCompositionLocalOf { Appearance() }
 val LocalNightMode = staticCompositionLocalOf { false }
-val accents = listOf(Color(0xFF1765DE), Color(0xFF7845BD), Color(0xFF007466), Color(0xFFB9365C))
+val accents = listOf(
+    Color(0xFF1765DE),
+    Color(0xFF7845BD),
+    Color(0xFF007466),
+    Color(0xFFB9365C),
+    Color(0xFFE07A2F),
+    Color(0xFF0097A7),
+)
+val paletteStyles = listOf(
+    "柔和默认" to PaletteStyle.TonalSpot,
+    "鲜艳活力" to PaletteStyle.Vibrant,
+    "表现张力" to PaletteStyle.Expressive,
+    "素雅中性" to PaletteStyle.Neutral,
+    "极简黑白" to PaletteStyle.Monochrome,
+    "多彩彩虹" to PaletteStyle.Rainbow,
+    "撞色甜心" to PaletteStyle.FruitSalad,
+)
+val colorSpecOptions = listOf(
+    "经典 MD3 (2021)" to ColorSpec.SpecVersion.SPEC_2021,
+    "新版 MD3E (2025)" to ColorSpec.SpecVersion.SPEC_2025,
+)
+fun parseHexColorOrNull(raw: String?): Color? {
+    if (raw.isNullOrBlank()) return null
+    val cleaned = raw.trim().removePrefix("#")
+    if (cleaned.length != 6 && cleaned.length != 8) return null
+    return try {
+        val hex = if (cleaned.length == 6) "FF$cleaned" else cleaned
+        Color(hex.toLong(16))
+    } catch (_: NumberFormatException) {
+        null
+    }
+}
 private val lightAccents = listOf(Color(0xFF87BCFF), Color(0xFFD3ACFF), Color(0xFF81E2D2), Color(0xFFFFB0C8))
 
 @Composable
@@ -189,25 +226,22 @@ fun TsDroidTheme(
     val context = LocalContext.current
     val prefs by remember(context) { SettingsStore(context).appearance }
         .collectAsStateWithLifecycle(initialValue = Appearance())
-    val dark = when (prefs.mode) { 1 -> false; 2 -> true; else -> darkTheme }
-    val scheme = remember(dark, prefs.accent) {
-        val base = generateColorScheme(accents[prefs.accent], dark)
-        val primary = if (dark) lightAccents[prefs.accent] else accents[prefs.accent]
-        val bg = if (dark) Color(0xFF101620) else Color(0xFFF4F6FB)
-        val card = if (dark) Color(0xFF1C2533) else Color.White
-        val ink = if (dark) Color(0xFFF0F5FF) else Color(0xFF16203A)
-        base.copy(
-            primary = primary,
-            onPrimary = if (primary.luminance() > 0.18f) Color(0xFF061326) else Color.White,
-            primaryContainer = androidx.compose.ui.graphics.lerp(card, primary, if (dark) .19f else .13f),
-            onPrimaryContainer = ink,
-            background = bg, surface = bg, surfaceContainer = card,
-            onBackground = ink, onSurface = ink,
-            surfaceContainerLow = card, surfaceContainerLowest = bg,
-            surfaceContainerHigh = if (dark) Color(0xFF263346) else Color(0xFFEBF0F9),
-            surfaceContainerHighest = if (dark) Color(0xFF304059) else Color(0xFFE2EAF6),
-            onSurfaceVariant = if (dark) Color(0xFFA9BBD3) else Color(0xFF59667C),
-            outlineVariant = if (dark) Color(0xFF334257) else Color(0xFFDFE5EF),
+    val dark = when (prefs.mode) { 1 -> false; 2, 3 -> true; else -> darkTheme }
+    val isAmoled = prefs.mode == 3
+    val seedColor = parseHexColorOrNull(prefs.customAccentHex)
+        ?: accents[prefs.accent.coerceIn(0, accents.lastIndex)]
+    val style = paletteStyles[prefs.colorStyle.coerceIn(0, paletteStyles.lastIndex)].second
+    val spec = colorSpecOptions[prefs.colorSpec.coerceIn(0, colorSpecOptions.lastIndex)].second
+    val scheme = if (prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val base = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        if (isAmoled) base.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black) else base
+    } else {
+        rememberDynamicColorScheme(
+            seedColor = seedColor,
+            isDark = dark,
+            isAmoled = isAmoled,
+            style = style,
+            specVersion = spec,
         )
     }
     CompositionLocalProvider(LocalAppearance provides prefs, LocalNightMode provides dark) {
