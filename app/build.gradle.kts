@@ -11,7 +11,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.yuaxi.ts6droid.cn"
+        applicationId = "com.yuaxi.ts6droid.cn.skin"
         minSdk = 29
         targetSdk = 35
         versionCode = 18
