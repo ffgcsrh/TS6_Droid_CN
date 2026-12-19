@@ -54,6 +54,18 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import dev.tsdroid.ui.theme.colorSpecOptions
+import dev.tsdroid.ui.theme.paletteStyles
+import dev.tsdroid.ui.theme.parseHexColorOrNull
 
 @Composable
 fun SettingsPage(
@@ -198,51 +210,191 @@ fun SettingsPage(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (page) {
-                    R.string.app_theme -> {
-                        AppCard(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                                Text(stringResource(R.string.theme_mode), style = MaterialTheme.typography.labelLarge)
-                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark).forEachIndexed { i, label ->
-                                        FilterChip(selected = prefs.mode == i, onClick = { update(prefs.copy(mode = i)) },
-                                            label = { Text(stringResource(label)) })
-                                    }
-                                }
-                                Text(stringResource(R.string.theme_accent), style = MaterialTheme.typography.labelLarge)
-                                val names = listOf(R.string.theme_blue, R.string.theme_violet, R.string.theme_teal, R.string.theme_rose)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                    accents.forEachIndexed { i, color ->
-                                        val name = stringResource(names[i])
-                                        IconButton(onClick = { update(prefs.copy(accent = i)) },
-                                            modifier = Modifier.semantics { contentDescription = name }) {
-                                            Box(Modifier.size(34.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
-                                                if (prefs.accent == i) Icon(AppIcons.Confirm, null, tint = Color.White)
-                                            }
-                                        }
-                                    }
-                                }
-                                PreferenceSlider(R.string.theme_radius, prefs.radius, 12..30, " dp") {
-                                    update(prefs.copy(radius = it))
-                                }
-                            }
-                        }
-                        AppCard(Modifier.fillMaxWidth()) {
-                            ChatPatternPicker(prefs.chatPattern) { update(prefs.copy(chatPattern = it)) }
-                        }
-                        AppCard(Modifier.fillMaxWidth()) {
-                            Column {
-                                SettingsSwitchRow(stringResource(R.string.theme_gradient), prefs.gradient) {
-                                    update(prefs.copy(gradient = it))
-                                }
-                                SettingsSwitchRow(stringResource(R.string.theme_water), prefs.liquid) {
-                                    update(prefs.copy(liquid = it))
-                                }
-                                SettingsSwitchRow(stringResource(R.string.theme_motion), prefs.reducedMotion) {
-                                    update(prefs.copy(reducedMotion = it))
-                                }
-                            }
-                        }
+R.string.app_theme -> {
+    var showCustomHexDialog by remember { mutableStateOf(false) }
+    var showStyleMenu by remember { mutableStateOf(false) }
+    var showSpecMenu by remember { mutableStateOf(false) }
+    val customColor = parseHexColorOrNull(prefs.customAccentHex)
+
+    ThemeMiniPreview(
+        radiusDp = prefs.radius,
+        modifier = Modifier.align(Alignment.CenterHorizontally)
+    )
+
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(stringResource(R.string.theme_mode), style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                val modes = listOf(
+                    stringResource(R.string.theme_system),
+                    stringResource(R.string.theme_light),
+                    stringResource(R.string.theme_dark),
+                    "纯黑",
+                )
+                modes.forEachIndexed { i, label ->
+                    FilterChip(
+                        selected = prefs.mode == i,
+                        onClick = { update(prefs.copy(mode = i)) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+            Text(stringResource(R.string.theme_accent), style = MaterialTheme.typography.labelLarge)
+            val names = listOf(
+                stringResource(R.string.theme_blue),
+                stringResource(R.string.theme_violet),
+                stringResource(R.string.theme_teal),
+                stringResource(R.string.theme_rose),
+                "暖阳橙",
+                "冰川青",
+            )
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                accents.forEachIndexed { i, color ->
+                    val name = names.getOrElse(i) { "颜色${i + 1}" }
+                    val selected = !prefs.dynamicColor && customColor == null && prefs.accent == i
+                    TriToneAccentBall(
+                        seed = color,
+                        selected = selected,
+                        contentDescription = name,
+                        onClick = { update(prefs.copy(accent = i, customAccentHex = "", dynamicColor = false)) }
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(customColor ?: MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .border(
+                            width = if (customColor != null) 2.5.dp else 1.dp,
+                            color = if (customColor != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            shape = CircleShape
+                        )
+                        .clickable { showCustomHexDialog = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (customColor != null) {
+                        Icon(AppIcons.Confirm, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    } else {
+                        Text("+", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                SettingsSwitchRow("跟随壁纸取色", prefs.dynamicColor) {
+                    update(prefs.copy(dynamicColor = it))
+                }
+            }
+            PreferenceSlider(R.string.theme_radius, prefs.radius, 12..30, " dp") {
+                update(prefs.copy(radius = it))
+            }
+        }
+    }
+
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+            Box(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { showStyleMenu = true }.padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("色彩风格", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        paletteStyles.getOrElse(prefs.colorStyle) { paletteStyles[0] }.first,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                DropdownMenu(expanded = showStyleMenu, onDismissRequest = { showStyleMenu = false }) {
+                    paletteStyles.forEachIndexed { idx, (label, _) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = { update(prefs.copy(colorStyle = idx)); showStyleMenu = false }
+                        )
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { showSpecMenu = true }.padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("色彩标准", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        colorSpecOptions.getOrElse(prefs.colorSpec) { colorSpecOptions[1] }.first,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                DropdownMenu(expanded = showSpecMenu, onDismissRequest = { showSpecMenu = false }) {
+                    colorSpecOptions.forEachIndexed { idx, (label, _) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = { update(prefs.copy(colorSpec = idx)); showSpecMenu = false }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    AppCard(Modifier.fillMaxWidth()) {
+        ChatPatternPicker(prefs.chatPattern) { update(prefs.copy(chatPattern = it)) }
+    }
+    AppCard(Modifier.fillMaxWidth()) {
+        Column {
+            SettingsSwitchRow(stringResource(R.string.theme_gradient), prefs.gradient) {
+                update(prefs.copy(gradient = it))
+            }
+            SettingsSwitchRow(stringResource(R.string.theme_water), prefs.liquid) {
+                update(prefs.copy(liquid = it))
+            }
+            SettingsSwitchRow(stringResource(R.string.theme_motion), prefs.reducedMotion) {
+                update(prefs.copy(reducedMotion = it))
+            }
+        }
+    }
+
+    if (showCustomHexDialog) {
+        var hexInput by remember { mutableStateOf(prefs.customAccentHex.ifBlank { "#FF69B4" }) }
+        val preview = parseHexColorOrNull(hexInput)
+        AlertDialog(
+            onDismissRequest = { showCustomHexDialog = false },
+            title = { Text("自定义主题色") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("输入 6 位颜色编号（如 #FF69B4）", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = hexInput,
+                        onValueChange = { hexInput = it },
+                        singleLine = true,
+                        label = { Text("颜色编号") },
+                        isError = preview == null
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = preview != null,
+                    onClick = {
+                        val normalized = "#" + hexInput.trim().removePrefix("#").uppercase()
+                        update(prefs.copy(customAccentHex = normalized, dynamicColor = false))
+                        showCustomHexDialog = false
+                    }
+                ) { Text("应用") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomHexDialog = false }) { Text("取消") }
+            }
+        )
+    }
+}
+
                     R.string.overlay_title -> {
                         AppCard(Modifier.fillMaxWidth()) {
                             Column {
@@ -825,4 +977,56 @@ private fun UpdateCheckRow(context: Context) {
             }
         },
     )
+}
+
+@Composable
+private fun ThemeMiniPreview(radiusDp: Int, modifier: Modifier = Modifier) {
+    val innerCorner = RoundedCornerShape((radiusDp * 0.5f).coerceIn(6f, 16f).dp)
+    Box(
+        modifier = modifier
+            .size(width = 128.dp, height = 186.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.background)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
+            .padding(10.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Text("TS6 Droid", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onBackground)
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth().height(24.dp).clip(innerCorner).background(MaterialTheme.colorScheme.primaryContainer))
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth().weight(1f).clip(innerCorner).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 34.dp, height = 10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+        }
+    }
+}
+
+@Composable
+private fun TriToneAccentBall(
+    seed: Color,
+    selected: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val ring = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .semantics { this.contentDescription = contentDescription }
+            .clip(CircleShape)
+            .then(if (selected) Modifier.border(2.5.dp, ring, CircleShape) else Modifier)
+            .padding(if (selected) 3.dp else 0.dp)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.fillMaxSize().clip(CircleShape)) {
+            drawArc(seed.copy(alpha = 0.72f), 180f, 180f, true, Offset.Zero, Size(size.width, size.height))
+            drawArc(seed.copy(alpha = 0.35f), 0f, 180f, true, Offset.Zero, Size(size.width, size.height))
+            drawCircle(seed, radius = size.minDimension * 0.24f)
+        }
+        if (selected) {
+            Icon(AppIcons.Confirm, null, tint = Color.White, modifier = Modifier.size(14.dp))
+        }
+    }
 }
