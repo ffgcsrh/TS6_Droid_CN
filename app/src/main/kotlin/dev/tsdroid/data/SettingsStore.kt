@@ -53,6 +53,10 @@ data class Appearance(
     val overlayOpacity: Int = 95,
     val startCollapsed: Boolean = true,
     val chatPattern: ChatPattern = ChatPattern.BREEZE,
+    val colorSpec: Int = 1,
+    val colorStyle: Int = 0,
+    val customAccentHex: String = "",
+    val dynamicColor: Boolean = false,
 )
 
 private val modeKey = intPreferencesKey("theme_mode")
@@ -64,12 +68,16 @@ private val patternKey = stringPreferencesKey("chat_pattern")
 private val gradientKey = booleanPreferencesKey("theme_gradient")
 private val opacityKey = intPreferencesKey("overlay_opacity")
 private val collapsedKey = booleanPreferencesKey("overlay_collapsed")
+private val colorSpecKey = intPreferencesKey("theme_color_spec")
+private val colorStyleKey = intPreferencesKey("theme_color_style")
+private val customAccentKey = stringPreferencesKey("theme_custom_accent_hex")
+private val dynamicColorKey = booleanPreferencesKey("theme_dynamic_color")
 
 class SettingsStore(private val context: Context) {
     val appearance = context.settingsDataStore.data.map { p ->
         Appearance(
-            mode = (p[modeKey] ?: 0).coerceIn(0, 2),
-            accent = (p[accentKey] ?: 0).coerceIn(0, 3),
+            mode = (p[modeKey] ?: 0).coerceIn(0, 3),
+            accent = (p[accentKey] ?: 0).coerceIn(0, 5),
             radius = (p[radiusKey] ?: 23).coerceIn(12, 30),
             liquid = p[glassKey] ?: true,
             reducedMotion = p[reducedKey] ?: false,
@@ -77,6 +85,10 @@ class SettingsStore(private val context: Context) {
             chatPattern = ChatPattern.fromSetting(p[patternKey]),
             overlayOpacity = (p[opacityKey] ?: 95).coerceIn(45, 100),
             startCollapsed = p[collapsedKey] ?: true,
+            colorSpec = (p[colorSpecKey] ?: 1).coerceIn(0, 1),
+            colorStyle = (p[colorStyleKey] ?: 0).coerceIn(0, 6),
+            customAccentHex = p[customAccentKey] ?: "",
+            dynamicColor = p[dynamicColorKey] ?: false,
         )
     }.distinctUntilChanged()
 
@@ -91,6 +103,10 @@ class SettingsStore(private val context: Context) {
             p[patternKey] = value.chatPattern.name
             p[opacityKey] = value.overlayOpacity
             p[collapsedKey] = value.startCollapsed
+            p[colorSpecKey] = value.colorSpec
+            p[colorStyleKey] = value.colorStyle
+            p[customAccentKey] = value.customAccentHex
+            p[dynamicColorKey] = value.dynamicColor
         }
     }
 
