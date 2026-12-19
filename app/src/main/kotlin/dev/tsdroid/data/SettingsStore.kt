@@ -58,6 +58,10 @@ data class Appearance(
     val customAccentHex: String = "",
     val dynamicColor: Boolean = false,
     val uiStyle: Int = 0,
+val appWallpaperPath: String = "",
+val chatWallpaperPath: String = "",
+val seedFromWallpaper: Boolean = false,
+val wallpaperSeedHex: String = "",
 )
 
 private val modeKey = intPreferencesKey("theme_mode")
@@ -74,6 +78,10 @@ private val colorStyleKey = intPreferencesKey("theme_color_style")
 private val customAccentKey = stringPreferencesKey("theme_custom_accent_hex")
 private val dynamicColorKey = booleanPreferencesKey("theme_dynamic_color")
 private val uiStyleKey = intPreferencesKey("theme_ui_style")
+private val appWallpaperKey = stringPreferencesKey("theme_app_wallpaper_path")
+private val chatWallpaperKey = stringPreferencesKey("theme_chat_wallpaper_path")
+private val seedFromWallpaperKey = booleanPreferencesKey("theme_seed_from_wallpaper")
+private val wallpaperSeedHexKey = stringPreferencesKey("theme_wallpaper_seed_hex")
 
 class SettingsStore(private val context: Context) {
     val appearance = context.settingsDataStore.data.map { p ->
@@ -92,6 +100,10 @@ class SettingsStore(private val context: Context) {
             customAccentHex = p[customAccentKey] ?: "",
             dynamicColor = p[dynamicColorKey] ?: false,
             uiStyle = (p[uiStyleKey] ?: 0).coerceIn(0, 1),
+            appWallpaperPath = p[appWallpaperKey] ?: "",
+            chatWallpaperPath = p[chatWallpaperKey] ?: "",
+            seedFromWallpaper = p[seedFromWallpaperKey] ?: false,
+            wallpaperSeedHex = p[wallpaperSeedHexKey] ?: "",
         )
     }.distinctUntilChanged()
 
@@ -111,6 +123,10 @@ class SettingsStore(private val context: Context) {
             p[customAccentKey] = value.customAccentHex
             p[dynamicColorKey] = value.dynamicColor
             p[uiStyleKey] = value.uiStyle
+            p[appWallpaperKey] = value.appWallpaperPath
+            p[chatWallpaperKey] = value.chatWallpaperPath
+            p[seedFromWallpaperKey] = value.seedFromWallpaper
+            p[wallpaperSeedHexKey] = value.wallpaperSeedHex
         }
     }
 
