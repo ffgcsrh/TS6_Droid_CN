@@ -62,6 +62,8 @@ val appWallpaperPath: String = "",
 val chatWallpaperPath: String = "",
 val seedFromWallpaper: Boolean = false,
 val wallpaperSeedHex: String = "",
+    val wallpaperDim: Int = 32,
+    val wallpaperBlur: Int = 0,
 )
 
 private val modeKey = intPreferencesKey("theme_mode")
@@ -82,6 +84,8 @@ private val appWallpaperKey = stringPreferencesKey("theme_app_wallpaper_path")
 private val chatWallpaperKey = stringPreferencesKey("theme_chat_wallpaper_path")
 private val seedFromWallpaperKey = booleanPreferencesKey("theme_seed_from_wallpaper")
 private val wallpaperSeedHexKey = stringPreferencesKey("theme_wallpaper_seed_hex")
+private val wallpaperDimKey = intPreferencesKey("theme_wallpaper_dim")
+private val wallpaperBlurKey = intPreferencesKey("theme_wallpaper_blur")
 
 class SettingsStore(private val context: Context) {
     val appearance = context.settingsDataStore.data.map { p ->
@@ -104,6 +108,8 @@ class SettingsStore(private val context: Context) {
             chatWallpaperPath = p[chatWallpaperKey] ?: "",
             seedFromWallpaper = p[seedFromWallpaperKey] ?: false,
             wallpaperSeedHex = p[wallpaperSeedHexKey] ?: "",
+            wallpaperDim = (p[wallpaperDimKey] ?: 32).coerceIn(0, 80),
+            wallpaperBlur = (p[wallpaperBlurKey] ?: 0).coerceIn(0, 24),
         )
     }.distinctUntilChanged()
 
@@ -127,6 +133,8 @@ class SettingsStore(private val context: Context) {
             p[chatWallpaperKey] = value.chatWallpaperPath
             p[seedFromWallpaperKey] = value.seedFromWallpaper
             p[wallpaperSeedHexKey] = value.wallpaperSeedHex
+            p[wallpaperDimKey] = value.wallpaperDim
+            p[wallpaperBlurKey] = value.wallpaperBlur
         }
     }
 
