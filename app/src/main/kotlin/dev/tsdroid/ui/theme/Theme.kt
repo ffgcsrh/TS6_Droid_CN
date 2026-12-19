@@ -227,14 +227,19 @@ fun TsDroidTheme(
         .collectAsStateWithLifecycle(initialValue = Appearance())
     val dark = when (prefs.mode) { 1 -> false; 2, 3 -> true; else -> darkTheme }
     val isAmoled = prefs.mode == 3
-    val seedColor = parseHexColorOrNull(prefs.customAccentHex)
-        ?: accents[prefs.accent.coerceIn(0, accents.lastIndex)]
-    val style = paletteStyles[prefs.colorStyle.coerceIn(0, paletteStyles.lastIndex)].second
-    val useExpressiveSpec = prefs.colorSpec == 1
-    val effectiveStyle = if (useExpressiveSpec && prefs.colorStyle == 0) PaletteStyle.Expressive else style
+    val seedColor = remember(prefs.customAccentHex, prefs.accent) {
+        parseHexColorOrNull(prefs.customAccentHex)
+            ?: accents[prefs.accent.coerceIn(0, accents.lastIndex)]
+    }
+    val effectiveStyle = remember(prefs.colorStyle, prefs.colorSpec) {
+        val baseStyle = paletteStyles[prefs.colorStyle.coerceIn(0, paletteStyles.lastIndex)].second
+        if (prefs.colorSpec == 1 && prefs.colorStyle == 0) PaletteStyle.Expressive else baseStyle
+    }        
     val scheme = if (prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val base = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        if (isAmoled) base.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black) else base
+        remember(dark, isAmoled, context) {
+            val base = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            if (isAmoled) base.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black) else base
+        }
     } else {
         rememberDynamicColorScheme(
             seedColor = seedColor,
