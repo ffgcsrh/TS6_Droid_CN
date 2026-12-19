@@ -1,6 +1,13 @@
 package dev.tsdroid.ui.component
 
 import android.graphics.BitmapFactory
+import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -78,22 +85,30 @@ internal fun ChatWallpaper(pattern: ChatPattern, modifier: Modifier = Modifier, 
     val dark = LocalNightMode.current
     val palette = if (dark) spec.dark else spec.light
     val base = MaterialTheme.colorScheme.background
-    val customPath = if (!sample) LocalAppearance.current.chatWallpaperPath else ""
-    val customBitmap = remember(customPath) {
-        if (customPath.isNotBlank() && File(customPath).exists()) {
-            runCatching { BitmapFactory.decodeFile(customPath)?.asImageBitmap() }.getOrNull()
+val prefs = LocalAppearance.current
+    val customPath = if (!sample) prefs.chatWallpaperPath else ""
+    val customBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = customPath) {
+        value = if (customPath.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                val f = File(customPath)
+                if (f.exists()) runCatching { BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() }.getOrNull() else null
+            }
         } else null
     }
     if (customBitmap != null) {
+        val blurModifier = if (prefs.wallpaperBlur > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Modifier.blur(prefs.wallpaperBlur.dp)
+        } else Modifier
+        val dimAlpha = (prefs.wallpaperDim.coerceIn(0, 80)) / 100f
         Box(modifier.background(base)) {
             Image(
-                bitmap = customBitmap,
+                bitmap = customBitmap!!,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().then(blurModifier)
             )
             Box(
-                Modifier.fillMaxSize().background((if (dark) Color.Black else Color.White).copy(alpha = if (dark) 0.32f else 0.24f))
+                Modifier.fillMaxSize().background((if (dark) Color.Black else Color.White).copy(alpha = dimAlpha))
             )
         }
         return
