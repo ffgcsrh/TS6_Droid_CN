@@ -92,8 +92,49 @@ fun AppPanel(
     content: @Composable BoxScope.(Color) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Box(modifier.shadow(elevation, shape).background(colors.surfaceContainer, shape)
-        .clip(shape).padding(contentPadding)) {
+    val prefs = LocalAppearance.current
+    val night = LocalNightMode.current
+    val glass = prefs.uiStyle == 0 && prefs.liquid
+    val alpha = (prefs.uiOpacity / 100f).coerceIn(0.35f, 1f)
+    val panelColor = if (glass) {
+        colors.surfaceContainer.copy(alpha = alpha)
+    } else {
+        colors.surfaceContainerHigh.copy(alpha = alpha)
+    }
+    val borderModifier = when {
+        !prefs.cardBorder -> Modifier
+        glass -> Modifier.border(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (night) 0.24f else 0.72f),
+                    colors.outlineVariant.copy(alpha = 0.28f),
+                )
+            ),
+            shape,
+        )
+        else -> Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.55f), shape)
+    }
+    val highlightModifier = if (glass) {
+        Modifier.background(
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (night) 0.08f else 0.26f),
+                    Color.Transparent,
+                )
+            ),
+            shape,
+        )
+    } else Modifier
+    Box(
+        modifier
+            .then(if (glass && elevation > 0.dp && alpha > 0.65f) Modifier.shadow(elevation, shape) else Modifier)
+            .clip(shape)
+            .background(panelColor, shape)
+            .then(highlightModifier)
+            .then(borderModifier)
+            .padding(contentPadding)
+    ) {
         content(colors.onSurface)
     }
 }
@@ -245,11 +286,16 @@ fun LiquidTabs(
             val strain = if (glass && !reduce) (lag * .38f).coerceIn(-.20f, .20f) else 0f
             DockLens(if (rtl) count - 1 - x else x, lift, strain)
         }
+      val navAlpha = (prefs.uiOpacity / 100f).coerceIn(0.45f, 1f)
         Box(Modifier.matchParentSize().shadow(if (glass) 6.dp else 1.dp, CircleShape)
-            .background(colors.surfaceContainer, CircleShape)
-            .then(if (glass) Modifier.border(1.dp,
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = if (night) .28f else .95f),
-                    colors.outlineVariant.copy(alpha = .35f))), CircleShape) else Modifier))
+            .background(colors.surfaceContainer.copy(alpha = navAlpha), CircleShape)
+            .then(when {
+                !prefs.cardBorder -> Modifier
+                glass -> Modifier.border(1.dp,
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = if (night) .28f else .95f),
+                        colors.outlineVariant.copy(alpha = .35f))), CircleShape)
+                else -> Modifier.border(1.dp, colors.outlineVariant.copy(alpha = .5f), CircleShape)
+            }))
         if (visible) {
             Box(
                 Modifier.padding(4.dp).width(slot).fillMaxHeight()
