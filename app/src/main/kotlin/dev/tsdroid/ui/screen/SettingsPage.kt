@@ -72,6 +72,10 @@ import androidx.compose.material3.TextButton
 import dev.tsdroid.ui.theme.colorSpecOptions
 import dev.tsdroid.ui.theme.paletteStyles
 import dev.tsdroid.ui.theme.parseHexColorOrNull
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.File
+import java.io.FileOutputStream
 
 @Composable
 fun SettingsPage(
@@ -221,7 +225,43 @@ R.string.app_theme -> {
     var showStyleMenu by remember { mutableStateOf(false) }
     var showSpecMenu by remember { mutableStateOf(false) }
     var showUiStyleMenu by remember { mutableStateOf(false) }
-    var draftRadius by remember(prefs.radius) { mutableStateOf(prefs.radius.toFloat()) }
+val appWallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    
+    if (uri != null) {
+scope.launch {
+val result = withContext(Dispatchers.IO) {
+saveScaledImageAndExtractSeed(context, uri, "custom_wallpaper.jpg", extractSeed = true)
+}
+if (result != null) {
+update(
+prefs.copy(
+appWallpaperPath = result.first,
+wallpaperSeedHex = result.second ?: prefs.wallpaperSeedHex,
+seedFromWallpaper = if (result.second != null) true else prefs.seedFromWallpaper,
+dynamicColor = false,
+)
+)
+} else {
+Toast.makeText(context, "读取壁纸失败", Toast.LENGTH_SHORT).show()
+}
+}
+}
+}
+val chatWallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+if (uri != null) {
+scope.launch {
+val result = withContext(Dispatchers.IO) {
+saveScaledImageAndExtractSeed(context, uri, "custom_chat_bg.jpg", extractSeed = false)
+}
+if (result != null) {
+update(prefs.copy(chatWallpaperPath = result.first))
+} else {
+Toast.makeText(context, "读取聊天背景失败", Toast.LENGTH_SHORT).show()
+}
+}
+}
+}
+   var draftRadius by remember(prefs.radius) { mutableStateOf(prefs.radius.toFloat()) }
     val customColor = parseHexColorOrNull(prefs.customAccentHex)
 
     ThemeMiniPreview(
@@ -404,6 +444,54 @@ R.string.app_theme -> {
             }
         }
     }
+AppCard(Modifier.fillMaxWidth()) {
+Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+Text("自设壁纸与背景", style = MaterialTheme.typography.titleMedium)
+Row(
+Modifier.fillMaxWidth(),
+horizontalArrangement = Arrangement.SpaceBetween,
+verticalAlignment = Alignment.CenterVertically
+) {
+Text(
+if (prefs.appWallpaperPath.isNotBlank()) "主页壁纸：已设置" else "主页壁纸：默认",
+style = MaterialTheme.typography.bodyMedium
+)
+Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+TextButton(onClick = { appWallpaperPicker.launch("image/*") }) { Text("选择图片") }
+if (prefs.appWallpaperPath.isNotBlank()) {
+TextButton(onClick = {
+runCatching { File(prefs.appWallpaperPath).delete() }
+update(prefs.copy(appWallpaperPath = "", seedFromWallpaper = false, wallpaperSeedHex = ""))
+}) { Text("清除") }
+}
+}
+}
+if (prefs.appWallpaperPath.isNotBlank()) {
+SettingsSwitchRow("根据软件壁纸取色", prefs.seedFromWallpaper) {
+update(prefs.copy(seedFromWallpaper = it, dynamicColor = if (it) false else prefs.dynamicColor))
+}
+}
+Row(
+Modifier.fillMaxWidth(),
+horizontalArrangement = Arrangement.SpaceBetween,
+verticalAlignment = Alignment.CenterVertically
+) {
+Text(
+if (prefs.chatWallpaperPath.isNotBlank()) "聊天背景图：已设置" else "聊天背景图：使用下方涂鸦",
+style = MaterialTheme.typography.bodyMedium
+)
+Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+TextButton(onClick = { chatWallpaperPicker.launch("image/*") }) { Text("选择图片") }
+if (prefs.chatWallpaperPath.isNotBlank()) {
+TextButton(onClick = {
+runCatching { File(prefs.chatWallpaperPath).delete() }
+update(prefs.copy(chatWallpaperPath = ""))
+}) { Text("清除") }
+}
+}
+}
+}
+}
 
     AppCard(Modifier.fillMaxWidth()) {
         ChatPatternPicker(prefs.chatPattern) { update(prefs.copy(chatPattern = it)) }
@@ -1213,4 +1301,46 @@ private fun TriToneAccentBall(
             Icon(AppIcons.Confirm, null, tint = Color.White, modifier = Modifier.size(14.dp))
         }
     }
+}
+private fun saveScaledImageAndExtractSeed(
+context: Context,
+uri: Uri,
+fileName: String,
+extractSeed: Boolean,
+): Pair<String, String?>? = runCatching {
+val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching null
+val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
+val maxDim = 1600
+var sample = 1
+while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) sample *= 2
+val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+val bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, opts) ?: return@runCatching null
+val outFile = File(context.filesDir, fileName)
+FileOutputStream(outFile).use { fos ->
+bmp.compress(Bitmap.CompressFormat.JPEG, 88, fos)
+}
+val seedHex = if (extractSeed) extractVibrantHex(bmp) else null
+bmp.recycle()
+outFile.absolutePath to seedHex
+}.getOrNull()
+
+private fun extractVibrantHex(bitmap: Bitmap): String {
+val thumb = Bitmap.createScaledBitmap(bitmap, 24, 24, true)
+var bestColor = android.graphics.Color.rgb(41, 98, 255)
+var bestScore = -1f
+val hsv = FloatArray(3)
+for (y in 0 until thumb.height) {
+for (x in 0 until thumb.width) {
+val c = thumb.getPixel(x, y)
+android.graphics.Color.colorToHSV(c, hsv)
+val score = hsv[1] * (1f - kotlin.math.abs(hsv[2] - 0.55f))
+if (score > bestScore && hsv[2] in 0.15f..0.92f) {
+bestScore = score
+bestColor = c
+}
+}
+}
+if (thumb !== bitmap) thumb.recycle()
+return "#%06X".format(bestColor and 0xFFFFFF)
 }
