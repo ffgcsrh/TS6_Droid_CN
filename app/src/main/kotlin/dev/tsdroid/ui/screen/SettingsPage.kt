@@ -1,6 +1,10 @@
 ﻿package dev.tsdroid.ui.screen
 
 import android.app.Activity
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
+import android.graphics.Color as AndroidColor
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -216,12 +220,56 @@ R.string.app_theme -> {
     var showCustomHexDialog by remember { mutableStateOf(false) }
     var showStyleMenu by remember { mutableStateOf(false) }
     var showSpecMenu by remember { mutableStateOf(false) }
+    var showUiStyleMenu by remember { mutableStateOf(false) }
+    var draftRadius by remember(prefs.radius) { mutableStateOf(prefs.radius.toFloat()) }
     val customColor = parseHexColorOrNull(prefs.customAccentHex)
 
     ThemeMiniPreview(
-        radiusDp = prefs.radius,
+        radiusDp = draftRadius.roundToInt(),
+        useGradient = prefs.gradient,
+        useLiquid = prefs.liquid,
         modifier = Modifier.align(Alignment.CenterHorizontally)
     )
+
+    AppCard(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { showUiStyleMenu = true }.padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("界面风格", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "切换组件外观材质与层级",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    if (prefs.uiStyle == 1) "Material 3" else "液态玻璃",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            DropdownMenu(expanded = showUiStyleMenu, onDismissRequest = { showUiStyleMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text("液态玻璃（TS6 默认）") },
+                    onClick = {
+                        update(prefs.copy(uiStyle = 0, liquid = true, gradient = true))
+                        showUiStyleMenu = false
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Material 3（实心层级）") },
+                    onClick = {
+                        update(prefs.copy(uiStyle = 1, liquid = false, gradient = false))
+                        showUiStyleMenu = false
+                    }
+                )
+            }
+        }
+    }
 
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -290,9 +338,21 @@ R.string.app_theme -> {
                     update(prefs.copy(dynamicColor = it))
                 }
             }
-            PreferenceSlider(R.string.theme_radius, prefs.radius, 12..30, " dp") {
-                update(prefs.copy(radius = it))
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.theme_radius), style = MaterialTheme.typography.labelLarge)
+                Text("${draftRadius.roundToInt()} dp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
+            Slider(
+                value = draftRadius,
+                onValueChange = { draftRadius = it },
+                onValueChangeFinished = { update(prefs.copy(radius = draftRadius.roundToInt())) },
+                valueRange = 12f..30f
+            )
         }
     }
 
@@ -351,10 +411,10 @@ R.string.app_theme -> {
     AppCard(Modifier.fillMaxWidth()) {
         Column {
             SettingsSwitchRow(stringResource(R.string.theme_gradient), prefs.gradient) {
-                update(prefs.copy(gradient = it))
+                update(prefs.copy(gradient = it, uiStyle = if (it) prefs.uiStyle else prefs.uiStyle))
             }
             SettingsSwitchRow(stringResource(R.string.theme_water), prefs.liquid) {
-                update(prefs.copy(liquid = it))
+                update(prefs.copy(liquid = it, uiStyle = if (it) 0 else 1))
             }
             SettingsSwitchRow(stringResource(R.string.theme_motion), prefs.reducedMotion) {
                 update(prefs.copy(reducedMotion = it))
@@ -363,35 +423,13 @@ R.string.app_theme -> {
     }
 
     if (showCustomHexDialog) {
-        var hexInput by remember { mutableStateOf(prefs.customAccentHex.ifBlank { "#FF69B4" }) }
-        val preview = parseHexColorOrNull(hexInput)
-        AlertDialog(
-            onDismissRequest = { showCustomHexDialog = false },
-            title = { Text("自定义主题色") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("输入 6 位颜色编号（如 #FF69B4）", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(
-                        value = hexInput,
-                        onValueChange = { hexInput = it },
-                        singleLine = true,
-                        label = { Text("颜色编号") },
-                        isError = preview == null
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = preview != null,
-                    onClick = {
-                        val normalized = "#" + hexInput.trim().removePrefix("#").uppercase()
-                        update(prefs.copy(customAccentHex = normalized, dynamicColor = false))
-                        showCustomHexDialog = false
-                    }
-                ) { Text("应用") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCustomHexDialog = false }) { Text("取消") }
+        VisualColorPickerDialog(
+            initialColor = customColor ?: accents[prefs.accent.coerceIn(0, accents.lastIndex)],
+            onDismiss = { showCustomHexDialog = false },
+            onConfirm = { picked ->
+                val hex = "#%06X".format(picked.toArgb() and 0xFFFFFF)
+                update(prefs.copy(customAccentHex = hex, dynamicColor = false))
+                showCustomHexDialog = false
             }
         )
     }
@@ -982,26 +1020,170 @@ private fun UpdateCheckRow(context: Context) {
 }
 
 @Composable
-private fun ThemeMiniPreview(radiusDp: Int, modifier: Modifier = Modifier) {
-    val innerCorner = RoundedCornerShape((radiusDp * 0.5f).coerceIn(6f, 16f).dp)
+private fun ThemeMiniPreview(
+    radiusDp: Int,
+    useGradient: Boolean,
+    useLiquid: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val cardCorner = RoundedCornerShape((radiusDp * 0.62f).coerceIn(8f, 18f).dp)
+    val bgTop = if (useGradient) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background
+    val bgBottom = MaterialTheme.colorScheme.background
+    val cardBg = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (useLiquid) 0.78f else 1f)
+    val primary = MaterialTheme.colorScheme.primary
+    val onBg = MaterialTheme.colorScheme.onBackground
+
     Box(
         modifier = modifier
-            .size(width = 128.dp, height = 186.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.background)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
-            .padding(10.dp)
+            .size(width = 166.dp, height = 278.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(bgTop, bgBottom, bgBottom)))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+            .padding(horizontal = 11.dp, vertical = 12.dp)
     ) {
         Column(Modifier.fillMaxSize()) {
-            Text("TS6 Droid", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onBackground)
-            Spacer(Modifier.height(6.dp))
-            Box(Modifier.fillMaxWidth().height(24.dp).clip(innerCorner).background(MaterialTheme.colorScheme.primaryContainer))
-            Spacer(Modifier.height(6.dp))
-            Box(Modifier.fillMaxWidth().weight(1f).clip(innerCorner).background(MaterialTheme.colorScheme.surfaceContainerHigh))
-            Spacer(Modifier.height(6.dp))
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 34.dp, height = 10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("TS6 Droid", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = onBg)
+                Box(
+                    Modifier.size(20.dp).clip(CircleShape).background(cardBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("+", style = MaterialTheme.typography.labelSmall, color = primary)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("我的收藏", style = MaterialTheme.typography.labelSmall, color = onBg.copy(alpha = 0.85f))
+            Spacer(Modifier.height(5.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(cardCorner).background(cardBg).padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(Color(0xFF1D9BF0)))
+                Text(
+                    "示例服务器",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = onBg,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1
+                )
+                Box(
+                    Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text("连接", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Row(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .clip(CircleShape)
+                    .background(cardBg)
+                    .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    Modifier.clip(CircleShape).background(primary).padding(horizontal = 14.dp, vertical = 5.dp)
+                ) {
+                    Text("主页", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
+                }
+                Box(
+                    Modifier.clip(CircleShape).padding(horizontal = 14.dp, vertical = 5.dp)
+                ) {
+                    Text("设置", style = MaterialTheme.typography.labelSmall, color = onBg.copy(alpha = 0.8f))
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun VisualColorPickerDialog(
+    initialColor: Color,
+    onDismiss: () -> Unit,
+    onConfirm: (Color) -> Unit,
+) {
+    val initHsv = remember(initialColor) {
+        FloatArray(3).also { AndroidColor.colorToHSV(initialColor.toArgb(), it) }
+    }
+    var hue by remember { mutableStateOf(initHsv[0]) }
+    var sat by remember { mutableStateOf(initHsv[1].coerceAtLeast(0.15f)) }
+    var value by remember { mutableStateOf(initHsv[2].coerceAtLeast(0.3f)) }
+    var showHexInput by remember { mutableStateOf(false) }
+    var hexText by remember { mutableStateOf("#%06X".format(initialColor.toArgb() and 0xFFFFFF)) }
+    val currentColor = Color(AndroidColor.HSVToColor(floatArrayOf(hue, sat, value)))
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("自定义主题色") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(currentColor)
+                            .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    )
+                    Text("拖动下面滑条挑选喜欢的颜色", style = MaterialTheme.typography.bodySmall)
+                }
+                Text("色相（选颜色）", style = MaterialTheme.typography.labelMedium)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(12.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+                            )
+                        )
+                )
+                Slider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
+                Text("浓淡", style = MaterialTheme.typography.labelMedium)
+                Slider(value = sat, onValueChange = { sat = it }, valueRange = 0f..1f)
+                Text("明暗", style = MaterialTheme.typography.labelMedium)
+                Slider(value = value, onValueChange = { value = it }, valueRange = 0.2f..1f)
+
+                TextButton(onClick = {
+                    if (!showHexInput) hexText = "#%06X".format(currentColor.toArgb() and 0xFFFFFF)
+                    showHexInput = !showHexInput
+                }) {
+                    Text(if (showHexInput) "收起高级色号" else "高级：输入色号")
+                }
+                if (showHexInput) {
+                    val parsed = parseHexColorOrNull(hexText)
+                    OutlinedTextField(
+                        value = hexText,
+                        onValueChange = {
+                            hexText = it
+                            val p = parseHexColorOrNull(it)
+                            if (p != null) {
+                                val hsv = FloatArray(3)
+                                AndroidColor.colorToHSV(p.toArgb(), hsv)
+                                hue = hsv[0]; sat = hsv[1]; value = hsv[2]
+                            }
+                        },
+                        singleLine = true,
+                        label = { Text("色号（如 #FF69B4）") },
+                        isError = parsed == null
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(currentColor) }) { Text("应用") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
 }
 
 @Composable
