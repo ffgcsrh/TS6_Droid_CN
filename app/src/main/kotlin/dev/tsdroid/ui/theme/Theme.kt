@@ -227,8 +227,9 @@ fun TsDroidTheme(
         .collectAsStateWithLifecycle(initialValue = Appearance())
     val dark = when (prefs.mode) { 1 -> false; 2, 3 -> true; else -> darkTheme }
     val isAmoled = prefs.mode == 3
-    val seedColor = remember(prefs.customAccentHex, prefs.accent) {
-        parseHexColorOrNull(prefs.customAccentHex)
+    val seedColor = remember(prefs.seedFromWallpaper, prefs.wallpaperSeedHex, prefs.customAccentHex, prefs.accent) {
+       val wpSeed = if (prefs.seedFromWallpaper) parseHexColorOrNull(prefs.wallpaperSeedHex) else null
+        wpSeed ?:  parseHexColorOrNull(prefs.customAccentHex)
             ?: accents[prefs.accent.coerceIn(0, accents.lastIndex)]
     }
     val effectiveStyle = remember(prefs.colorStyle, prefs.colorSpec) {
