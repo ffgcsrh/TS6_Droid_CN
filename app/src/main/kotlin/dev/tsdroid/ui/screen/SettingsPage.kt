@@ -1119,15 +1119,15 @@ private fun ThemeMiniPreview(
     val bgBottom = MaterialTheme.colorScheme.background
     val cardBg = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (useLiquid) 0.78f else 1f)
     val primary = MaterialTheme.colorScheme.primary
-    val onBg = MaterialTheme.colorScheme.onBackground
+    val onSurface = MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = modifier
-            .size(width = 166.dp, height = 278.dp)
+            .size(width = 152.dp, height = 248.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.verticalGradient(listOf(bgTop, bgBottom, bgBottom)))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
-            .padding(horizontal = 11.dp, vertical = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 14.dp)
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -1135,35 +1135,30 @@ private fun ThemeMiniPreview(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("TS6 Droid", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = onBg)
-                Box(
-                    Modifier.size(20.dp).clip(CircleShape).background(cardBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("+", style = MaterialTheme.typography.labelSmall, color = primary)
-                }
+                Box(Modifier.size(width = 58.dp, height = 10.dp).clip(CircleShape).background(onSurface.copy(alpha = 0.72f)))
+                Box(Modifier.size(20.dp).clip(CircleShape).background(cardBg))
             }
-            Spacer(Modifier.height(10.dp))
-            Text("我的收藏", style = MaterialTheme.typography.labelSmall, color = onBg.copy(alpha = 0.85f))
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.size(width = 36.dp, height = 7.dp).clip(CircleShape).background(onSurface.copy(alpha = 0.35f)))
+            Spacer(Modifier.height(7.dp))
             Row(
-                Modifier.fillMaxWidth().clip(cardCorner).background(cardBg).padding(horizontal = 8.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().clip(cardCorner).background(cardBg).padding(horizontal = 9.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(Modifier.size(22.dp).clip(CircleShape).background(Color(0xFF1D9BF0)))
-                Text(
-                    "示例服务器",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = onBg,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1
-                )
-                Box(
-                    Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text("连接", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                }
+                Box(Modifier.size(22.dp).clip(CircleShape).background(primary.copy(alpha = 0.85f)))
+                Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(onSurface.copy(alpha = 0.45f)))
+                Box(Modifier.size(width = 28.dp, height = 16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer))
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(cardCorner).background(cardBg.copy(alpha = if (useLiquid) 0.55f else 0.75f)).padding(horizontal = 9.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)))
+                Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(onSurface.copy(alpha = 0.32f)))
+                Box(Modifier.size(width = 28.dp, height = 16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer))
             }
             Spacer(Modifier.weight(1f))
             Row(
@@ -1175,16 +1170,8 @@ private fun ThemeMiniPreview(
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Box(
-                    Modifier.clip(CircleShape).background(primary).padding(horizontal = 14.dp, vertical = 5.dp)
-                ) {
-                    Text("主页", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
-                }
-                Box(
-                    Modifier.clip(CircleShape).padding(horizontal = 14.dp, vertical = 5.dp)
-                ) {
-                    Text("设置", style = MaterialTheme.typography.labelSmall, color = onBg.copy(alpha = 0.8f))
-                }
+                Box(Modifier.size(width = 40.dp, height = 18.dp).clip(CircleShape).background(primary))
+                Box(Modifier.size(width = 40.dp, height = 18.dp).clip(CircleShape).background(onSurface.copy(alpha = 0.14f)))
             }
         }
     }
