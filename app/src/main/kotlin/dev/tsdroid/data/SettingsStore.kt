@@ -61,12 +61,27 @@ data class Appearance(
     val liquid: Boolean = true,
     val reducedMotion: Boolean = false,
     val gradient: Boolean = true,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val m3OutlinedCards: Boolean = false,
     val neuDepth: Int = 55,
     val overlayOpacity: Int = 95,
     val startCollapsed: Boolean = true,
     val chatPattern: ChatPattern = ChatPattern.BREEZE,
+    val colorSpec: Int = 1,
+val colorStyle: Int = 0,
+val customAccentHex: String = "",
+val uiStyle: Int = 0,
+val appWallpaperPath: String = "",
+val chatWallpaperPath: String = "",
+val seedFromWallpaper: Boolean = false,
+val wallpaperSeedHex: String = "",
+val wallpaperDim: Int = 32,
+val wallpaperBlur: Int = 0,
+val uiOpacity: Int = 88,
+val cardBorder: Boolean = true,
+val sessionAccentFill: Boolean = true,
+val themePreset: Int = 0,
+val avoidMediaFocusSteal: Boolean = true,
 )
 
 private val styleKey = stringPreferencesKey("theme_style")
@@ -82,23 +97,53 @@ private val m3OutlinedKey = booleanPreferencesKey("theme_m3_outlined")
 private val neuDepthKey = intPreferencesKey("theme_neu_depth")
 private val opacityKey = intPreferencesKey("overlay_opacity")
 private val collapsedKey = booleanPreferencesKey("overlay_collapsed")
+private val colorSpecKey = intPreferencesKey("theme_color_spec")
+private val colorStyleKey = intPreferencesKey("theme_color_style")
+private val customAccentKey = stringPreferencesKey("theme_custom_accent_hex")
+private val uiStyleKey = intPreferencesKey("theme_ui_style")
+private val appWallpaperKey = stringPreferencesKey("theme_app_wallpaper_path")
+private val chatWallpaperKey = stringPreferencesKey("theme_chat_wallpaper_path")
+private val seedFromWallpaperKey = booleanPreferencesKey("theme_seed_from_wallpaper")
+private val wallpaperSeedHexKey = stringPreferencesKey("theme_wallpaper_seed_hex")
+private val wallpaperDimKey = intPreferencesKey("theme_wallpaper_dim")
+private val wallpaperBlurKey = intPreferencesKey("theme_wallpaper_blur")
+private val uiOpacityKey = intPreferencesKey("theme_ui_opacity")
+private val cardBorderKey = booleanPreferencesKey("theme_card_border")
+private val sessionAccentFillKey = booleanPreferencesKey("theme_session_accent_fill")
+private val themePresetKey = intPreferencesKey("theme_preset")
+private val avoidMediaFocusStealKey = booleanPreferencesKey("audio_avoid_media_focus_steal")
 
 class SettingsStore(private val context: Context) {
     val appearance = context.settingsDataStore.data.map { p ->
         Appearance(
             style = UiStyle.fromSetting(p[styleKey]),
-            mode = (p[modeKey] ?: 0).coerceIn(0, 2),
-            accent = (p[accentKey] ?: 0).coerceIn(0, 3),
+            mode = (p[modeKey] ?: 0).coerceIn(0, 3),
+            accent = (p[accentKey] ?: 0).coerceIn(0, 5),
             radius = (p[radiusKey] ?: 23).coerceIn(12, 30),
             liquid = p[glassKey] ?: true,
             reducedMotion = p[reducedKey] ?: false,
             gradient = p[gradientKey] ?: true,
-            dynamicColor = p[dynamicColorKey] ?: true,
+            dynamicColor = p[dynamicColorKey] ?: false,
             m3OutlinedCards = p[m3OutlinedKey] ?: false,
             neuDepth = (p[neuDepthKey] ?: 55).coerceIn(25, 100),
             chatPattern = ChatPattern.fromSetting(p[patternKey]),
             overlayOpacity = (p[opacityKey] ?: 95).coerceIn(45, 100),
             startCollapsed = p[collapsedKey] ?: true,
+            colorSpec = (p[colorSpecKey] ?: 1).coerceIn(0, 1),
+            colorStyle = (p[colorStyleKey] ?: 0).coerceIn(0, 6),
+            customAccentHex = p[customAccentKey] ?: "",
+            uiStyle = (p[uiStyleKey] ?: 0).coerceIn(0, 1),
+            appWallpaperPath = p[appWallpaperKey] ?: "",
+            chatWallpaperPath = p[chatWallpaperKey] ?: "",
+            seedFromWallpaper = p[seedFromWallpaperKey] ?: false,
+            wallpaperSeedHex = p[wallpaperSeedHexKey] ?: "",
+            wallpaperDim = (p[wallpaperDimKey] ?: 32).coerceIn(0, 80),
+            wallpaperBlur = (p[wallpaperBlurKey] ?: 0).coerceIn(0, 24),
+            uiOpacity = (p[uiOpacityKey] ?: 88).coerceIn(0, 100),
+            cardBorder = p[cardBorderKey] ?: true,
+            sessionAccentFill = p[sessionAccentFillKey] ?: true,
+            themePreset = (p[themePresetKey] ?: 0).coerceIn(0, 1),
+            avoidMediaFocusSteal = p[avoidMediaFocusStealKey] ?: true,
         )
     }.distinctUntilChanged()
 
@@ -117,6 +162,21 @@ class SettingsStore(private val context: Context) {
             p[patternKey] = value.chatPattern.name
             p[opacityKey] = value.overlayOpacity
             p[collapsedKey] = value.startCollapsed
+            p[colorSpecKey] = value.colorSpec
+            p[colorStyleKey] = value.colorStyle
+            p[customAccentKey] = value.customAccentHex
+            p[uiStyleKey] = value.uiStyle
+            p[appWallpaperKey] = value.appWallpaperPath
+            p[chatWallpaperKey] = value.chatWallpaperPath
+            p[seedFromWallpaperKey] = value.seedFromWallpaper
+            p[wallpaperSeedHexKey] = value.wallpaperSeedHex
+            p[wallpaperDimKey] = value.wallpaperDim
+            p[wallpaperBlurKey] = value.wallpaperBlur
+            p[uiOpacityKey] = value.uiOpacity
+            p[cardBorderKey] = value.cardBorder
+            p[sessionAccentFillKey] = value.sessionAccentFill
+            p[themePresetKey] = value.themePreset
+            p[avoidMediaFocusStealKey] = value.avoidMediaFocusSteal
         }
     }
 
