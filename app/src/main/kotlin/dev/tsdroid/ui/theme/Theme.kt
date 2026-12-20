@@ -439,8 +439,8 @@ fun TsDroidTheme(
         val baseStyle = paletteStyles[prefs.colorStyle.coerceIn(0, paletteStyles.lastIndex)].second
         if (prefs.colorSpec == 1 && prefs.colorStyle == 0) PaletteStyle.Expressive else baseStyle
     }
-    val targetScheme = if (prefs.themePreset == 1) {
-        remember(dark, isAmoled) { seaPuzzleColorScheme(dark, isAmoled) }
+    val targetScheme = if (isExclusiveTheme(prefs.themePreset)) {
+        remember(prefs.themePreset, dark, isAmoled) { exclusiveColorScheme(prefs.themePreset, dark, isAmoled) }
     } else if (prefs.style == UiStyle.NEUMORPHISM) {
         remember(prefs.style, dark, prefs.accent, prefs.neuDepth) {
             buildStyleColorScheme(
