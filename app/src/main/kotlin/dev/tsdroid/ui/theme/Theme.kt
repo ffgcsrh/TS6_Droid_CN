@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.materialkolor.PaletteStyle
+import com.materialkolor.rememberDynamicColorScheme
 import dev.tsdroid.data.Appearance
 import dev.tsdroid.data.SettingsStore
 import dev.tsdroid.data.UiStyle
@@ -272,10 +274,109 @@ val LocalAppearance = staticCompositionLocalOf { Appearance() }
 val LocalNightMode = staticCompositionLocalOf { false }
 val LocalUiStyle = staticCompositionLocalOf { UiStyle.ORIGINAL }
 
-val accents = listOf(Color(0xFF1765DE), Color(0xFF7845BD), Color(0xFF007466), Color(0xFFB9365C))
-private val lightAccents = listOf(Color(0xFF87BCFF), Color(0xFFD3ACFF), Color(0xFF81E2D2), Color(0xFFFFB0C8))
+val accents = listOf(
+    Color(0xFF1765DE),
+    Color(0xFF7845BD),
+    Color(0xFF007466),
+    Color(0xFFB9365C),
+    Color(0xFFE07A2F),
+    Color(0xFF0097A7),
+)
+private val lightAccents = listOf(
+    Color(0xFF87BCFF),
+    Color(0xFFD3ACFF),
+    Color(0xFF81E2D2),
+    Color(0xFFFFB0C8),
+    Color(0xFFFFBA82),
+    Color(0xFF80DEEA),
+)
+val paletteStyles = listOf(
+    "柔和默认" to PaletteStyle.TonalSpot,
+    "鲜艳活力" to PaletteStyle.Vibrant,
+    "表现张力" to PaletteStyle.Expressive,
+    "素雅中性" to PaletteStyle.Neutral,
+    "极简黑白" to PaletteStyle.Monochrome,
+    "多彩彩虹" to PaletteStyle.Rainbow,
+    "撞色甜心" to PaletteStyle.FruitSalad,
+)
+val colorSpecOptions = listOf(
+    "经典 MD3 (2021)" to 0,
+    "新版 MD3E (2025)" to 1,
+)
+fun parseHexColorOrNull(raw: String?): Color? {
+    if (raw.isNullOrBlank()) return null
+    val cleaned = raw.trim().removePrefix("#")
+    if (cleaned.length != 6 && cleaned.length != 8) return null
+    return try {
+        val hex = if (cleaned.length == 6) "FF$cleaned" else cleaned
+        Color(hex.toLong(16))
+    } catch (_: NumberFormatException) {
+        null
+    }
+}
 
 fun supportsDynamicColor(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+private fun seaPuzzleColorScheme(isDark: Boolean, isAmoled: Boolean): ColorScheme {
+    return if (isDark) {
+        val bg = if (isAmoled) Color.Black else Color(0xFF0B1A2B)
+        darkColorScheme(
+            primary = Color(0xFFFFB478),
+            onPrimary = Color(0xFF4A2100),
+            primaryContainer = Color(0xFFB8521B),
+            onPrimaryContainer = Color(0xFFFFF1E5),
+            secondary = Color(0xFF7CC7D6),
+            onSecondary = Color(0xFF003642),
+            secondaryContainer = Color(0xFF1B495C),
+            onSecondaryContainer = Color(0xFFCBEBF5),
+            tertiary = Color(0xFFF4B8C4),
+            onTertiary = Color(0xFF4C1F2B),
+            tertiaryContainer = Color(0xFF673542),
+            onTertiaryContainer = Color(0xFFFFD9E0),
+            background = bg,
+            onBackground = Color(0xFFF5F2EE),
+            surface = bg,
+            onSurface = Color(0xFFF5F2EE),
+            surfaceVariant = Color(0xFF1F3852),
+            onSurfaceVariant = Color(0xFFC2D1E0),
+            outline = Color(0xFF6B89A8),
+            outlineVariant = Color(0xFF2E5278),
+            surfaceContainerLowest = if (isAmoled) Color.Black else Color(0xFF071320),
+            surfaceContainerLow = if (isAmoled) Color.Black else Color(0xFF0F2136),
+            surfaceContainer = Color(0xFF132942),
+            surfaceContainerHigh = Color(0xFF1A3554),
+            surfaceContainerHighest = Color(0xFF224266),
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFFC85A1E),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFFFDCC2),
+            onPrimaryContainer = Color(0xFF3D1800),
+            secondary = Color(0xFF1F5F7A),
+            onSecondary = Color.White,
+            secondaryContainer = Color(0xFFCBEBF5),
+            onSecondaryContainer = Color(0xFF001F29),
+            tertiary = Color(0xFF8E4D60),
+            onTertiary = Color.White,
+            tertiaryContainer = Color(0xFFFFD9E2),
+            onTertiaryContainer = Color(0xFF3B0B1C),
+            background = Color(0xFFF8F5F0),
+            onBackground = Color(0xFF162434),
+            surface = Color(0xFFF8F5F0),
+            onSurface = Color(0xFF162434),
+            surfaceVariant = Color(0xFFE2E8EE),
+            onSurfaceVariant = Color(0xFF435364),
+            outline = Color(0xFF728395),
+            outlineVariant = Color(0xFFC7D1DC),
+            surfaceContainerLowest = Color.White,
+            surfaceContainerLow = Color(0xFFF4F0EA),
+            surfaceContainer = Color(0xFFEEE9E1),
+            surfaceContainerHigh = Color(0xFFE6E1D8),
+            surfaceContainerHighest = Color(0xFFDDD8CE),
+        )
+    }
+}
 
 @Composable
 private fun animateScheme(target: ColorScheme, reducedMotion: Boolean): ColorScheme {
@@ -327,22 +428,40 @@ fun TsDroidTheme(
     val stored by remember(context) { SettingsStore(context).appearance }
         .collectAsStateWithLifecycle(initialValue = Appearance())
     val prefs = overrideAppearance ?: stored
-    val dark = when (prefs.mode) { 1 -> false; 2 -> true; else -> darkTheme }
-    val dynamicScheme = if (
-        prefs.style == UiStyle.MATERIAL3 &&
-        prefs.dynamicColor &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    ) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else null
-
-    val targetScheme = remember(prefs.style, dark, prefs.accent, prefs.neuDepth, dynamicScheme) {
-        buildStyleColorScheme(
-            style = prefs.style,
-            accentIndex = prefs.accent,
-            dark = dark,
-            neuDepth = prefs.neuDepth,
-            dynamicScheme = dynamicScheme,
+    val dark = when (prefs.mode) { 1 -> false; 2, 3 -> true; else -> darkTheme }
+    val isAmoled = prefs.mode == 3
+    val seedColor = remember(prefs.seedFromWallpaper, prefs.wallpaperSeedHex, prefs.customAccentHex, prefs.accent) {
+        val wpSeed = if (prefs.seedFromWallpaper) parseHexColorOrNull(prefs.wallpaperSeedHex) else null
+        wpSeed ?: parseHexColorOrNull(prefs.customAccentHex)
+            ?: accents[prefs.accent.coerceIn(0, accents.lastIndex)]
+    }
+    val effectiveStyle = remember(prefs.colorStyle, prefs.colorSpec) {
+        val baseStyle = paletteStyles[prefs.colorStyle.coerceIn(0, paletteStyles.lastIndex)].second
+        if (prefs.colorSpec == 1 && prefs.colorStyle == 0) PaletteStyle.Expressive else baseStyle
+    }
+    val targetScheme = if (prefs.themePreset == 1) {
+        remember(dark, isAmoled) { seaPuzzleColorScheme(dark, isAmoled) }
+    } else if (prefs.style == UiStyle.NEUMORPHISM) {
+        remember(prefs.style, dark, prefs.accent, prefs.neuDepth) {
+            buildStyleColorScheme(
+                style = UiStyle.NEUMORPHISM,
+                accentIndex = prefs.accent,
+                dark = dark,
+                neuDepth = prefs.neuDepth,
+                dynamicScheme = null,
+            )
+        }
+    } else if (prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        remember(dark, isAmoled, context) {
+            val base = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            if (isAmoled) base.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black) else base
+        }
+    } else {
+        rememberDynamicColorScheme(
+            seedColor = seedColor,
+            isDark = dark,
+            isAmoled = isAmoled,
+            style = effectiveStyle,
         )
     }
     val scheme = animateScheme(targetScheme, prefs.reducedMotion)
