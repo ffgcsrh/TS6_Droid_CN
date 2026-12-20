@@ -59,6 +59,8 @@ import dev.tsdroid.ui.component.ChatPatternPicker
 import dev.tsdroid.ui.component.GlassDialog
 import dev.tsdroid.ui.icon.AppIcons
 import dev.tsdroid.ui.theme.LocalAppearance
+import androidx.compose.ui.graphics.drawscope.Stroke
+import dev.tsdroid.ui.theme.LocalNightMode
 import dev.tsdroid.ui.theme.accents
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -284,20 +286,6 @@ R.string.app_theme -> {
         }
     }
 
-    // 顶部：无文字极简实时预览图
-    ThemeMiniPreview(
-        radiusDp = draftRadius.roundToInt(),
-        useGradient = prefs.gradient,
-        useLiquid = prefs.uiStyle == 0 && prefs.liquid,
-        wallpaperPath = prefs.appWallpaperPath,
-        wallpaperDim = draftDim.roundToInt(),
-        wallpaperBlur = draftBlur.roundToInt(),
-        uiOpacity = draftUiOpacity.roundToInt(),
-        cardBorder = prefs.cardBorder,
-        sessionAccentFill = prefs.sessionAccentFill,
-        modifier = Modifier.align(Alignment.CenterHorizontally)
-    )
-
     // 专属主题卡片：海屿拼图
     AppCard(Modifier.fillMaxWidth()) {
         Row(
@@ -350,6 +338,21 @@ R.string.app_theme -> {
         }
     }
 
+    // 顶部：无文字极简实时预览图
+    ThemeMiniPreview(
+        radiusDp = draftRadius.roundToInt(),
+        useGradient = prefs.gradient,
+        useLiquid = prefs.uiStyle == 0 && prefs.liquid,
+        wallpaperPath = prefs.appWallpaperPath,
+        wallpaperDim = draftDim.roundToInt(),
+        wallpaperBlur = draftBlur.roundToInt(),
+        uiOpacity = draftUiOpacity.roundToInt(),
+        cardBorder = prefs.cardBorder,
+        sessionAccentFill = prefs.sessionAccentFill,
+        isSeaPuzzle = prefs.themePreset == 1,
+        modifier = Modifier.align(Alignment.CenterHorizontally)
+    )
+
     // 卡片 1：界面风格、显示模式与圆角
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -399,7 +402,38 @@ R.string.app_theme -> {
     // 卡片 2：配色方案（三色球 + 彩虹选色 + 风格/标准）
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.theme_accent), style = MaterialTheme.typography.titleMedium)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.theme_accent), style = MaterialTheme.typography.titleMedium)
+                FilterChip(
+                    selected = prefs.themePreset == 1,
+                    onClick = {
+                        if (prefs.themePreset == 1) {
+                            update(prefs.copy(themePreset = 0))
+                        } else {
+                            update(
+                                prefs.copy(
+                                    themePreset = 1,
+                                    uiStyle = 0,
+                                    liquid = true,
+                                    gradient = true,
+                                    uiOpacity = 76,
+                                    cardBorder = true,
+                                    sessionAccentFill = true,
+                                    radius = 24,
+                                    dynamicColor = false,
+                                    seedFromWallpaper = false,
+                                    customAccentHex = "",
+                                )
+                            )
+                        }
+                    },
+                    label = { Text("海屿拼图") }
+                )
+            }
             val names = listOf(
                 stringResource(R.string.theme_blue),
                 stringResource(R.string.theme_violet),
@@ -704,6 +738,10 @@ R.string.app_theme -> {
                         ) {
                             Column(modifier = Modifier.padding(vertical = 4.dp)) {
                                 SettingsSectionTitle(stringResource(R.string.section_audio))
+
+                                SettingsSwitchRow("不抢占媒体音频焦点（PiliPlus 看视频不暂停）", prefs.avoidMediaFocusSteal) {
+                                    update(prefs.copy(avoidMediaFocusSteal = it))
+                                }
 
                                 // 扬声器音量增益（0% = 静音）
                                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -1253,6 +1291,7 @@ private fun ThemeMiniPreview(
     uiOpacity: Int,
     cardBorder: Boolean,
     sessionAccentFill: Boolean,
+    isSeaPuzzle: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val cardCorner = RoundedCornerShape((radiusDp * 0.62f).coerceIn(8f, 18f).dp)
@@ -1305,6 +1344,46 @@ private fun ThemeMiniPreview(
             Box(
                 Modifier.fillMaxSize().background(Color.Black.copy(alpha = (wallpaperDim / 100f).coerceIn(0f, 0.8f)))
             )
+        }
+        if (wallBitmap == null && isSeaPuzzle) {
+            val dark = LocalNightMode.current
+            val seaTopGlow = if (dark) Color(0xFF472512) else Color(0xFFFFD8B8)
+            val seaMid = if (dark) Color(0xFF0E2A47) else Color(0xFFD9EEF5)
+            val seaDeep = if (dark) Color(0xFF071320) else Color(0xFFF8F5F0)
+            val seaLineTint = if (dark) Color(0xFFFFC38A).copy(alpha = 0.14f) else Color(0xFF1F5F7A).copy(alpha = 0.12f)
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to seaTopGlow,
+                        0.28f to seaMid,
+                        1f to seaDeep,
+                    )
+                )
+            )
+            Canvas(Modifier.fillMaxSize()) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFFF9E4F).copy(alpha = if (dark) 0.28f else 0.34f), Color.Transparent),
+                        center = Offset(size.width * 0.42f, size.height * 0.14f),
+                        radius = size.width * 0.65f,
+                    ),
+                    radius = size.width * 0.65f,
+                    center = Offset(size.width * 0.42f, size.height * 0.14f),
+                )
+                val cols = 4
+                val step = size.width / cols
+                val stroke = Stroke(width = 1f)
+                for (i in 1 until cols) {
+                    val x = step * i
+                    drawLine(seaLineTint, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                }
+                var y = step
+                while (y < size.height) {
+                    drawLine(seaLineTint, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                    drawCircle(seaLineTint, radius = step * 0.13f, center = Offset(step * 1.5f, y), style = stroke)
+                    y += step
+                }
+            }
         }
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 14.dp)) {
             Row(
