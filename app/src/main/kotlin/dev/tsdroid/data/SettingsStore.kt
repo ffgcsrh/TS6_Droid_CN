@@ -67,6 +67,7 @@ val wallpaperSeedHex: String = "",
     val uiOpacity: Int = 88,
     val cardBorder: Boolean = true,
     val sessionAccentFill: Boolean = true,
+    val themePreset: Int = 0,
 )
 
 private val modeKey = intPreferencesKey("theme_mode")
@@ -92,6 +93,7 @@ private val wallpaperBlurKey = intPreferencesKey("theme_wallpaper_blur")
 private val uiOpacityKey = intPreferencesKey("theme_ui_opacity")
 private val cardBorderKey = booleanPreferencesKey("theme_card_border")
 private val sessionAccentFillKey = booleanPreferencesKey("theme_session_accent_fill")
+private val themePresetKey = intPreferencesKey("theme_preset")
 
 class SettingsStore(private val context: Context) {
     val appearance = context.settingsDataStore.data.map { p ->
@@ -116,9 +118,10 @@ class SettingsStore(private val context: Context) {
             wallpaperSeedHex = p[wallpaperSeedHexKey] ?: "",
             wallpaperDim = (p[wallpaperDimKey] ?: 32).coerceIn(0, 80),
             wallpaperBlur = (p[wallpaperBlurKey] ?: 0).coerceIn(0, 24),
-            uiOpacity = (p[uiOpacityKey] ?: 88).coerceIn(35, 100),
+            uiOpacity = (p[uiOpacityKey] ?: 88).coerceIn(0, 100),
             cardBorder = p[cardBorderKey] ?: true,
             sessionAccentFill = p[sessionAccentFillKey] ?: true,
+            themePreset = (p[themePresetKey] ?: 0).coerceIn(0, 1),
         )
     }.distinctUntilChanged()
 
@@ -147,6 +150,7 @@ class SettingsStore(private val context: Context) {
             p[uiOpacityKey] = value.uiOpacity
             p[cardBorderKey] = value.cardBorder
             p[sessionAccentFillKey] = value.sessionAccentFill
+            p[themePresetKey] = value.themePreset
         }
     }
 
