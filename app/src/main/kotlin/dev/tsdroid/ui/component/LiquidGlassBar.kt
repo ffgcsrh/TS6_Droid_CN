@@ -118,21 +118,64 @@ fun AppPanel(
     val colors = MaterialTheme.colorScheme
     val style = LocalUiStyle.current
     val prefs = LocalAppearance.current
+    val night = LocalNightMode.current
     val neu = LocalNeuPalette.current
+    val isFatutu = prefs.themePreset == 1
+    val alpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
 
     val surfaceModifier = when (style) {
         UiStyle.ORIGINAL -> {
+            val glass = prefs.liquid
+            val panelColor = if (glass) colors.surfaceContainer.copy(alpha = alpha) else colors.surfaceContainerHigh.copy(alpha = alpha)
+            val borderModifier = when {
+                !prefs.cardBorder -> Modifier
+                isFatutu -> Modifier.border(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xFFFFB478).copy(alpha = if (night) 0.55f else 0.72f),
+                            Color(0xFF7CC7D6).copy(alpha = if (night) 0.42f else 0.58f),
+                        )
+                    ),
+                    shape,
+                )
+                glass -> Modifier.border(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (night) 0.24f else 0.72f),
+                            colors.outlineVariant.copy(alpha = 0.28f),
+                        )
+                    ),
+                    shape,
+                )
+                else -> Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.55f), shape)
+            }
+            val highlightModifier = if (glass && alpha > 0.02f) {
+                Modifier.background(
+                    Brush.verticalGradient(
+                        listOf(
+                            if (isFatutu) Color(0xFFFFE5CC).copy(alpha = if (night) 0.10f else 0.30f)
+                            else Color.White.copy(alpha = if (night) 0.08f else 0.26f),
+                            Color.Transparent,
+                        )
+                    ),
+                    shape,
+                )
+            } else Modifier
             modifier
-                .shadow(elevation, shape)
-                .background(colors.surfaceContainer, shape)
+                .then(if (glass && elevation > 0.dp && alpha > 0.65f) Modifier.shadow(elevation, shape) else Modifier)
                 .clip(shape)
+                .background(panelColor, shape)
+                .then(highlightModifier)
+                .then(borderModifier)
         }
         UiStyle.MATERIAL3 -> {
             val containerColor = when (role) {
-                PanelRole.Card -> if (prefs.m3OutlinedCards) colors.surface else colors.surfaceContainerLow
-                PanelRole.Dialog -> colors.surfaceContainerHigh
-                PanelRole.Sheet -> colors.surfaceContainerLow
-                PanelRole.Menu -> colors.surfaceContainer
+                PanelRole.Card -> (if (prefs.m3OutlinedCards) colors.surface else colors.surfaceContainerLow).copy(alpha = alpha)
+                PanelRole.Dialog -> colors.surfaceContainerHigh.copy(alpha = alpha)
+                PanelRole.Sheet -> colors.surfaceContainerLow.copy(alpha = alpha)
+                PanelRole.Menu -> colors.surfaceContainer.copy(alpha = alpha)
                 PanelRole.FullScreen -> colors.surface
             }
             val m3Elevation = when (role) {
@@ -143,16 +186,16 @@ fun AppPanel(
                 PanelRole.FullScreen -> 0.dp
             }
             val borderMod = if (
-                (role == PanelRole.Card && prefs.m3OutlinedCards) ||
+                (role == PanelRole.Card && (prefs.m3OutlinedCards || prefs.cardBorder)) ||
                 role == PanelRole.Menu
             ) {
-                Modifier.border(1.dp, colors.outlineVariant, shape)
+                Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), shape)
             } else Modifier
             modifier
-                .shadow(m3Elevation, shape)
+                .then(if (m3Elevation > 0.dp && alpha > 0.65f) Modifier.shadow(m3Elevation, shape) else Modifier)
+                .clip(shape)
                 .background(containerColor, shape)
                 .then(borderMod)
-                .clip(shape)
         }
         UiStyle.NEUMORPHISM -> {
             if (neu == null || role == PanelRole.FullScreen) {
@@ -667,6 +710,7 @@ fun LiquidTabs(
     ) {
         val colors = MaterialTheme.colorScheme
         val glass = prefs.liquid
+        val isFatutu = prefs.themePreset == 1
         val night = LocalNightMode.current
         val slot = (maxWidth - 8.dp).coerceAtLeast(0.dp) / count
         val direction = if (rtl) -1f else 1f
@@ -681,20 +725,36 @@ fun LiquidTabs(
             val strain = if (glass && !reduce) (lag * .38f).coerceIn(-.20f, .20f) else 0f
             DockLens(if (rtl) count - 1 - x else x, lift, strain)
         }
+        val navAlpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
         Box(
-            Modifier.matchParentSize().shadow(if (glass) 6.dp else 1.dp, CircleShape)
-                .background(colors.surfaceContainer, CircleShape)
+            Modifier.matchParentSize()
+                .then(if (navAlpha > 0.65f) Modifier.shadow(if (glass) 6.dp else 1.dp, CircleShape) else Modifier)
+                .background(colors.surfaceContainer.copy(alpha = navAlpha), CircleShape)
                 .then(
-                    if (glass) Modifier.border(
-                        1.dp,
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (night) .28f else .95f),
-                                colors.outlineVariant.copy(alpha = .35f),
-                            )
-                        ),
-                        CircleShape,
-                    ) else Modifier
+                    when {
+                        !prefs.cardBorder -> Modifier
+                        isFatutu -> Modifier.border(
+                            1.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xFFFFB478).copy(alpha = if (night) 0.55f else 0.72f),
+                                    Color(0xFF7CC7D6).copy(alpha = if (night) 0.42f else 0.58f),
+                                )
+                            ),
+                            CircleShape,
+                        )
+                        glass -> Modifier.border(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (night) .28f else .95f),
+                                    colors.outlineVariant.copy(alpha = .35f),
+                                )
+                            ),
+                            CircleShape,
+                        )
+                        else -> Modifier
+                    }
                 )
         )
         if (visible) {
@@ -708,7 +768,7 @@ fun LiquidTabs(
                         shape = CircleShape
                         shadowElevation = frame.lift * 7.dp.toPx()
                     }
-                    .background(colors.primaryContainer, CircleShape)
+                    .then(if (isFatutu) Modifier.background(Brush.horizontalGradient(if (night) listOf(Color(0xFFC85A1E), Color(0xFFFF9E4F)) else listOf(Color(0xFFE07A2F), Color(0xFFFFB478))), CircleShape) else Modifier.background(colors.primaryContainer, CircleShape))
                     .then(
                         if (glass) Modifier.background(
                             Brush.linearGradient(
@@ -737,7 +797,7 @@ fun LiquidTabs(
         // Only the first row participates in hit testing and accessibility.
         repeat(if (visible) 2 else 1) { pass ->
             val inside = pass == 1
-            val tint = if (inside) colors.primary else colors.onSurfaceVariant
+            val tint = if (inside) (if (isFatutu) Color(0xFFFFF8F2) else colors.primary) else colors.onSurfaceVariant
             Row(
                 Modifier.fillMaxSize().padding(horizontal = 4.dp)
                     .then(if (inside) Modifier.clearAndSetSemantics {} else Modifier)
