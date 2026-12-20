@@ -215,128 +215,12 @@ fun SettingsPage(
             ) {
                 when (page) {
                     R.string.app_theme -> {
-                        AppCard(Modifier.fillMaxWidth()) {
-                            UiStylePicker(
-                                prefs = prefs,
-                                onSelect = { nextStyle -> update(prefs.copy(style = nextStyle)) },
-                            )
-                        }
-                        AppCard(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                                Text(stringResource(R.string.theme_mode), style = MaterialTheme.typography.labelLarge)
-                                Spacer(Modifier.height(6.dp))
-                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark).forEachIndexed { i, label ->
-                                        AppFilterChip(
-                                            selected = prefs.mode == i,
-                                            onClick = { update(prefs.copy(mode = i)) },
-                                            label = { Text(stringResource(label)) },
-                                        )
-                                    }
-                                }
-
-                                val showDynamicToggle = prefs.style == UiStyle.MATERIAL3 && supportsDynamicColor()
-                                if (showDynamicToggle) {
-                                    Spacer(Modifier.height(8.dp))
-                                    SettingsSwitchRow(
-                                        label = stringResource(R.string.theme_dynamic_color),
-                                        subtitle = stringResource(R.string.theme_dynamic_color_hint),
-                                        checked = prefs.dynamicColor,
-                                        horizontalPadding = 0.dp,
-                                    ) {
-                                        update(prefs.copy(dynamicColor = it))
-                                    }
-                                }
-
-                                val showAccentSwatches = !(showDynamicToggle && prefs.dynamicColor)
-                                AnimatedVisibility(visible = showAccentSwatches) {
-                                    Column {
-                                        Spacer(Modifier.height(8.dp))
-                                        Text(stringResource(R.string.theme_accent), style = MaterialTheme.typography.labelLarge)
-                                        Spacer(Modifier.height(4.dp))
-                                        val names = listOf(R.string.theme_blue, R.string.theme_violet, R.string.theme_teal, R.string.theme_rose)
-                                        val neu = LocalNeuPalette.current
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                            accents.forEachIndexed { i, color ->
-                                                val name = stringResource(names[i])
-                                                val chosen = prefs.accent == i
-                                                IconButton(
-                                                    onClick = { update(prefs.copy(accent = i)) },
-                                                    modifier = Modifier.semantics { contentDescription = name },
-                                                ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(36.dp)
-                                                            .then(
-                                                                if (prefs.style == UiStyle.NEUMORPHISM && neu != null) {
-                                                                    Modifier.neuSurface(
-                                                                        palette = neu,
-                                                                        shape = CircleShape,
-                                                                        style = if (chosen) NeuSurfaceStyle.Inset else NeuSurfaceStyle.Convex,
-                                                                        elevation = 3.5.dp,
-                                                                        containerColor = color,
-                                                                        showRim = false,
-                                                                    )
-                                                                } else {
-                                                                    Modifier
-                                                                        .background(color, CircleShape)
-                                                                        .then(
-                                                                            if (chosen && prefs.style == UiStyle.MATERIAL3) {
-                                                                                Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                                                            } else Modifier
-                                                                        )
-                                                                }
-                                                            ),
-                                                        contentAlignment = Alignment.Center,
-                                                    ) {
-                                                        if (chosen) Icon(AppIcons.Confirm, null, tint = Color.White)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (prefs.style != UiStyle.MATERIAL3) {
-                                    PreferenceSlider(R.string.theme_radius, prefs.radius, 12..30, " dp") {
-                                        update(prefs.copy(radius = it))
-                                    }
-                                }
-
-                                if (prefs.style == UiStyle.NEUMORPHISM) {
-                                    PreferenceSlider(R.string.theme_neu_depth, prefs.neuDepth, 25..100, "%") {
-                                        update(prefs.copy(neuDepth = it))
-                                    }
-                                }
-                            }
-                        }
-                        AppCard(Modifier.fillMaxWidth()) {
-                            ChatPatternPicker(prefs.chatPattern) { update(prefs.copy(chatPattern = it)) }
-                        }
-                        AppCard(Modifier.fillMaxWidth()) {
-                            Column {
-                                when (prefs.style) {
-                                    UiStyle.ORIGINAL -> {
-                                        SettingsSwitchRow(stringResource(R.string.theme_gradient), prefs.gradient) {
-                                            update(prefs.copy(gradient = it))
-                                        }
-                                        SettingsSwitchRow(stringResource(R.string.theme_water), prefs.liquid) {
-                                            update(prefs.copy(liquid = it))
-                                        }
-                                    }
-                                    UiStyle.MATERIAL3 -> {
-                                        SettingsSwitchRow(stringResource(R.string.theme_m3_outlined), prefs.m3OutlinedCards) {
-                                            update(prefs.copy(m3OutlinedCards = it))
-                                        }
-                                    }
-                                    UiStyle.NEUMORPHISM -> Unit
-                                }
-                                SettingsSwitchRow(stringResource(R.string.theme_motion), prefs.reducedMotion) {
-                                    update(prefs.copy(reducedMotion = it))
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(20.dp).navigationBarsPadding())
+                                   AppearanceSettingsContent(
+                                       context = context,
+                                       prefs = prefs,
+                                       update = update,
+                                       scope = scope,
+                                       )
                     }
                     R.string.overlay_title -> {
                         AppCard(Modifier.fillMaxWidth()) {
@@ -384,7 +268,9 @@ fun SettingsPage(
                         ) {
                             Column(modifier = Modifier.padding(vertical = 4.dp)) {
                                 SettingsSectionTitle(stringResource(R.string.section_audio))
-
+                                SettingsSwitchRow("不抢占媒体音频焦点（PiliPlus 看视频不暂停）", prefs.avoidMediaFocusSteal) {
+                                    update(prefs.copy(avoidMediaFocusSteal = it))
+                                }
                                 // 扬声器音量增益（0% = 静音）
                                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                                     var gainValue by remember(audioGain) { mutableFloatStateOf(audioGain) }
@@ -706,7 +592,7 @@ private fun SectionLink(
 }
 
 @Composable
-private fun PreferenceSlider(label: Int, current: Int, range: IntRange, suffix: String, commit: (Int) -> Unit) {
+internal fun PreferenceSlider(label: Int, current: Int, range: IntRange, suffix: String, commit: (Int) -> Unit) {
     var value by remember(current) { mutableFloatStateOf(current.toFloat()) }
     Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Text(stringResource(label), Modifier.weight(1f))
@@ -771,7 +657,7 @@ private fun SettingsSectionTitle(text: String) {
 }
 
 @Composable
-private fun SettingsSwitchRow(
+internal fun SettingsSwitchRow(
     label: String,
     checked: Boolean,
     subtitle: String? = null,
