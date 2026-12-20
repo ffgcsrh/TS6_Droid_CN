@@ -154,6 +154,18 @@ class AudioBridge(
     // Output volume reduction while another app plays a short prompt (can-duck)
     @Volatile
     private var duckedByFocus = false
+    @Volatile
+    private var avoidMediaFocusSteal = true
+
+    fun setAvoidMediaFocusSteal(avoid: Boolean) {
+        if (avoidMediaFocusSteal == avoid) return
+        avoidMediaFocusSteal = avoid
+        if (avoid) {
+            abandonAudioFocus()
+        } else if (_isCapturing.value) {
+            requestAudioFocus()
+        }
+    }
 
     private var playbackJob: Job? = null
 
@@ -761,6 +773,10 @@ class AudioBridge(
      * voice stream with no coordination.
      */
     private fun requestAudioFocus() {
+        if (avoidMediaFocusSteal) {
+            abandonAudioFocus()
+            return
+        }
         if (audioFocusRequest != null) return
         val manager = audioManager
         if (manager == null) {
@@ -778,9 +794,10 @@ class AudioBridge(
                 // back, so a finished call or closed media app restores full volume
                 // without needing a reconnect.
                 AudioManager.AUDIOFOCUS_LOSS -> {
-                    duckedByFocus = true
+                    duckedByFocus = false
                     suspendOutput(false)
-                    startFocusRetry()
+                    focusRetryJob?.cancel()
+                    focusRetryJob = null
                 }
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> suspendOutput(true)
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> duckedByFocus = true
@@ -792,7 +809,7 @@ class AudioBridge(
                 }
             }
         }
-        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(focusAttributes)
             .setOnAudioFocusChangeListener(listener)
             .build()
@@ -800,8 +817,6 @@ class AudioBridge(
         audioFocusRequest = request
         if (manager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             Log.w(TAG, "Audio focus not granted; ducking output until focus is available")
-            duckedByFocus = true
-            startFocusRetry()
         }
     }
 
