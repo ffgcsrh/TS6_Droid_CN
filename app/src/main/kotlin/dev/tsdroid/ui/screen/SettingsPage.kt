@@ -33,7 +33,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.asImageBitmap
@@ -298,52 +300,112 @@ R.string.app_theme -> {
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
     }
-    // 专属主题卡片网格（与聊天背景保持统一）
-AppCard(Modifier.fillMaxWidth()) {
-ThemePresetPicker(
-selectedId = prefs.themePreset,
-onSelect = { preset ->
-when (preset.id) {
-1 -> update(
-prefs.copy(
-themePreset = 1,
-uiStyle = 0,
-liquid = true,
-gradient = true,
-uiOpacity = 76,
-cardBorder = true,
-sessionAccentFill = true,
-radius = 24,
-dynamicColor = false,
-seedFromWallpaper = false,
-customAccentHex = "",
-chatPattern = preset.chatPattern ?: prefs.chatPattern,
-chatWallpaperPath = "",
-)
-)
-else -> update(prefs.copy(themePreset = 0))
-}
-}
-)
-}
-   
+    val isBespoke = prefs.themePreset == 1
 
     // 顶部：无文字极简实时预览图
     ThemeMiniPreview(
         radiusDp = draftRadius.roundToInt(),
         useGradient = prefs.gradient,
         useLiquid = prefs.uiStyle == 0 && prefs.liquid,
-        wallpaperPath = prefs.appWallpaperPath,
+        wallpaperPath = if (isBespoke) "" else prefs.appWallpaperPath,
         wallpaperDim = draftDim.roundToInt(),
         wallpaperBlur = draftBlur.roundToInt(),
         uiOpacity = draftUiOpacity.roundToInt(),
         cardBorder = prefs.cardBorder,
         sessionAccentFill = prefs.sessionAccentFill,
-        isSeaPuzzle = prefs.themePreset == 1,
+        isSeaPuzzle = isBespoke,
         modifier = Modifier.align(Alignment.CenterHorizontally)
     )
 
-    // 卡片 1：界面风格、显示模式与圆角
+    // 主入口卡片：主题方案
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(bottom = if (isBespoke) 12.dp else 4.dp)) {
+            Text("主题方案", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            ThemePresetPicker(
+                selectedId = prefs.themePreset,
+                onSelect = { preset ->
+                    when (preset.id) {
+                        1 -> update(
+                            prefs.copy(
+                                themePreset = 1,
+                                uiStyle = 0,
+                                liquid = true,
+                                gradient = true,
+                                uiOpacity = 74,
+                                wallpaperDim = 34,
+                                wallpaperBlur = 0,
+                                cardBorder = true,
+                                sessionAccentFill = true,
+                                radius = 24,
+                                dynamicColor = false,
+                                seedFromWallpaper = false,
+                                customAccentHex = "",
+                                appWallpaperPath = "",
+                                chatPattern = preset.chatPattern ?: prefs.chatPattern,
+                                chatWallpaperPath = "",
+                            )
+                        )
+                        else -> update(prefs.copy(themePreset = 0))
+                    }
+                }
+            )
+            if (isBespoke) {
+                Column(
+                    Modifier
+                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("图图石子 · 贝壳海屿", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text("「这片海很小，一枚贝壳就能承载」", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.88f))
+                    Text("已全应用接管配色、主屏与聊天背景、落日海沫描边及底栏。如需手动选色或更换其他壁纸，请切回「自由定制」。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f))
+                }
+            }
+        }
+    }
+
+    if (isBespoke) {
+        AppCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(bottom = 4.dp)) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("专属主题微调", style = MaterialTheme.typography.titleMedium)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val modes = listOf(stringResource(R.string.theme_system), stringResource(R.string.theme_light), stringResource(R.string.theme_dark), "纯黑")
+                        modes.forEachIndexed { i, label -> FilterChip(selected = prefs.mode == i, onClick = { update(prefs.copy(mode = i)) }, label = { Text(label) }) }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("背景遮罩", style = MaterialTheme.typography.labelLarge)
+                        Text("${draftDim.roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Slider(value = draftDim, onValueChange = { draftDim = it }, onValueChangeFinished = { update(prefs.copy(wallpaperDim = draftDim.roundToInt())) }, valueRange = 0f..80f)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("背景模糊", style = MaterialTheme.typography.labelLarge)
+                            Text("${draftBlur.roundToInt()} dp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(value = draftBlur, onValueChange = { draftBlur = it }, onValueChangeFinished = { update(prefs.copy(wallpaperBlur = draftBlur.roundToInt())) }, valueRange = 0f..24f)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("界面透明度", style = MaterialTheme.typography.labelLarge)
+                        Text("${draftUiOpacity.roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Slider(value = draftUiOpacity, onValueChange = { draftUiOpacity = it }, onValueChangeFinished = { update(prefs.copy(uiOpacity = draftUiOpacity.roundToInt())) }, valueRange = 0f..100f)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.theme_radius), style = MaterialTheme.typography.labelLarge)
+                        Text("${draftRadius.roundToInt()} dp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Slider(value = draftRadius, onValueChange = { draftRadius = it }, onValueChangeFinished = { update(prefs.copy(radius = draftRadius.roundToInt())) }, valueRange = 12f..30f)
+                }
+                SettingsSwitchRow("卡片高光描边", prefs.cardBorder) { update(prefs.copy(cardBorder = it)) }
+                SettingsSwitchRow("会话卡片强调色填充", prefs.sessionAccentFill) { update(prefs.copy(sessionAccentFill = it)) }
+                SettingsSwitchRow(stringResource(R.string.theme_motion), prefs.reducedMotion) { update(prefs.copy(reducedMotion = it)) }
+            }
+        }
+    } else {
+    // 卡片 1：界面风格与显示
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("界面风格", style = MaterialTheme.typography.titleMedium)
@@ -401,8 +463,13 @@ else -> update(prefs.copy(themePreset = 0))
                 "暖阳橙",
                 "冰川青",
             )
+            val isAutoColor = (prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) || (prefs.seedFromWallpaper && prefs.appWallpaperPath.isNotBlank())
+            if (isAutoColor) {
+                val srcLabel = if (prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "当前跟随系统壁纸取色，点击下方色球可切回手动配色" else "当前跟随软件壁纸取色，点击下方色球可切回手动配色"
+                Text(srcLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+            }
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp).alpha(if (isAutoColor) 0.48f else 1f),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -448,6 +515,7 @@ else -> update(prefs.copy(themePreset = 0))
                     update(prefs.copy(themePreset = 0, seedFromWallpaper = it, dynamicColor = if (it) false else prefs.dynamicColor))
                 }
             }
+            if (!(prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)) {
             Box(Modifier.fillMaxWidth()) {
                 Row(
                     Modifier.fillMaxWidth().clickable { showStyleMenu = true }.padding(vertical = 10.dp),
@@ -491,6 +559,7 @@ else -> update(prefs.copy(themePreset = 0))
                         )
                     }
                 }
+            }}
             }
         }
     }
@@ -505,7 +574,7 @@ else -> update(prefs.copy(themePreset = 0))
             ) {
                 Text("主页壁纸", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { appWallpaperPicker.launch("image/*") }) { Text("选择图片") }
+                    TextButton(onClick = { appWallpaperPicker.launch("image/*") }) { Text(if (prefs.appWallpaperPath.isNotBlank()) "更换图片" else "选择图片") }
                     if (prefs.appWallpaperPath.isNotBlank()) {
                         TextButton(onClick = {
                             runCatching { File(prefs.appWallpaperPath).delete() }
@@ -514,7 +583,7 @@ else -> update(prefs.copy(themePreset = 0))
                     }
                 }
             }
-            if (prefs.appWallpaperPath.isNotBlank() || prefs.chatWallpaperPath.isNotBlank()) {
+            if (prefs.appWallpaperPath.isNotBlank()) {
                 Column(Modifier.padding(horizontal = 14.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("壁纸遮罩", style = MaterialTheme.typography.labelLarge)
@@ -558,6 +627,9 @@ else -> update(prefs.copy(themePreset = 0))
                     }
                 }
             }
+            if (prefs.chatWallpaperPath.isNotBlank()) {
+                Text("当前聊天背景使用相册图片，点选下方图案将替换为图案背景", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+            }
             ChatPatternPicker(prefs.chatPattern) {
                 update(prefs.copy(chatPattern = it, chatWallpaperPath = ""))
             }
@@ -585,16 +657,20 @@ else -> update(prefs.copy(themePreset = 0))
             SettingsSwitchRow("会话卡片强调色填充", prefs.sessionAccentFill) {
                 update(prefs.copy(sessionAccentFill = it))
             }
-            SettingsSwitchRow(stringResource(R.string.theme_gradient), prefs.gradient) {
-                update(prefs.copy(gradient = it))
-            }
-            SettingsSwitchRow(stringResource(R.string.theme_water), prefs.liquid) {
-                update(prefs.copy(liquid = it))
+            if (prefs.uiStyle == 0) {
+                SettingsSwitchRow(stringResource(R.string.theme_gradient), prefs.gradient) {
+                    update(prefs.copy(gradient = it))
+                }
+                SettingsSwitchRow(stringResource(R.string.theme_water), prefs.liquid) {
+                    update(prefs.copy(liquid = it))
+                }
             }
             SettingsSwitchRow(stringResource(R.string.theme_motion), prefs.reducedMotion) {
                 update(prefs.copy(reducedMotion = it))
             }
         }
+    }
+
     }
 
     // 恢复默认外观（带二次确认警告）
@@ -1262,13 +1338,11 @@ private fun ThemeMiniPreview(
     val cardBg = (if (useLiquid) colors.surfaceContainer else colors.surfaceContainerHigh).copy(alpha = alpha)
     val sessionBg = if (sessionAccentFill) colors.primaryContainer.copy(alpha = alpha) else cardBg
     val sessionInk = if (sessionAccentFill) colors.onPrimaryContainer else colors.onSurface
-    val cardStroke = if (cardBorder) {
-        Modifier.border(
-            0.8.dp,
-            if (useLiquid) Color.White.copy(alpha = 0.35f) else colors.outlineVariant.copy(alpha = 0.65f),
-            cardCorner,
-        )
-    } else Modifier
+    val cardStroke = when {
+        !cardBorder -> Modifier
+        isSeaPuzzle -> Modifier.border(0.9.dp, Brush.linearGradient(listOf(Color(0xFFFFB478).copy(alpha = 0.75f), Color(0xFF7CC7D6).copy(alpha = 0.55f))), cardCorner)
+        else -> Modifier.border(0.8.dp, if (useLiquid) Color.White.copy(alpha = 0.35f) else colors.outlineVariant.copy(alpha = 0.65f), cardCorner)
+    }
     val wallBitmap by produceState<Bitmap?>(initialValue = null, wallpaperPath) {
         value = if (wallpaperPath.isBlank()) null else withContext(Dispatchers.IO) {
             runCatching {
@@ -1306,43 +1380,20 @@ private fun ThemeMiniPreview(
         }
         if (wallBitmap == null && isSeaPuzzle) {
             val dark = LocalNightMode.current
-            val seaTopGlow = if (dark) Color(0xFF472512) else Color(0xFFFFD8B8)
-            val seaMid = if (dark) Color(0xFF0E2A47) else Color(0xFFD9EEF5)
-            val seaDeep = if (dark) Color(0xFF071320) else Color(0xFFF8F5F0)
-            val seaLineTint = if (dark) Color(0xFFFFC38A).copy(alpha = 0.14f) else Color(0xFF1F5F7A).copy(alpha = 0.12f)
+            val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && wallpaperBlur > 0) {
+                Modifier.blur((wallpaperBlur * 0.45f).dp)
+            } else Modifier
+            Image(
+                painter = painterResource(R.drawable.theme_fatutu_bg),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().then(blurMod)
+            )
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to seaTopGlow,
-                        0.28f to seaMid,
-                        1f to seaDeep,
-                    )
+                    (if (dark) Color(0xFF0A1D2B) else Color(0xFFF6EFE6)).copy(alpha = (wallpaperDim / 100f).coerceIn(0f, 0.8f))
                 )
             )
-            Canvas(Modifier.fillMaxSize()) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFFF9E4F).copy(alpha = if (dark) 0.28f else 0.34f), Color.Transparent),
-                        center = Offset(size.width * 0.42f, size.height * 0.14f),
-                        radius = size.width * 0.65f,
-                    ),
-                    radius = size.width * 0.65f,
-                    center = Offset(size.width * 0.42f, size.height * 0.14f),
-                )
-                val cols = 4
-                val step = size.width / cols
-                val stroke = Stroke(width = 1f)
-                for (i in 1 until cols) {
-                    val x = step * i
-                    drawLine(seaLineTint, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
-                }
-                var y = step
-                while (y < size.height) {
-                    drawLine(seaLineTint, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-                    drawCircle(seaLineTint, radius = step * 0.13f, center = Offset(step * 1.5f, y), style = stroke)
-                    y += step
-                }
-            }
         }
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 14.dp)) {
             Row(
