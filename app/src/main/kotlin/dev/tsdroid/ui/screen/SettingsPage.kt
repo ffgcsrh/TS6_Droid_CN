@@ -287,7 +287,18 @@ R.string.app_theme -> {
         }
     }
 
-   // 专属主题卡片网格（与聊天背景保持统一）
+   val currentTestVer = remember(context) {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
+    }
+    if (currentTestVer.isNotBlank()) {
+        Text(
+            "当前测试版本：$currentTestVer",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+    }
+    // 专属主题卡片网格（与聊天背景保持统一）
 AppCard(Modifier.fillMaxWidth()) {
 ThemePresetPicker(
 selectedId = prefs.themePreset,
