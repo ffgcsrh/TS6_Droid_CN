@@ -31,6 +31,12 @@ jobs:
       - name: Run Unit Tests
         run: ./gradlew --no-daemon testDebugUnitTest -x buildRustLibs
 
+      - name: Cache persistent debug keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ts6-skin-debug-keystore-v1
+
       - name: Build Debug APK
         run: ./gradlew --no-daemon assembleDebug -x buildRustLibs
 
