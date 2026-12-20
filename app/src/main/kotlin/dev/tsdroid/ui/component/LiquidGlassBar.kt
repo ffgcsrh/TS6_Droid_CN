@@ -95,6 +95,7 @@ fun AppPanel(
     val prefs = LocalAppearance.current
     val night = LocalNightMode.current
     val glass = prefs.uiStyle == 0 && prefs.liquid
+    val isFatutu = prefs.themePreset == 1
     val alpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
     val panelColor = if (glass) {
         colors.surfaceContainer.copy(alpha = alpha)
@@ -103,6 +104,16 @@ fun AppPanel(
     }
     val borderModifier = when {
         !prefs.cardBorder -> Modifier
+        isFatutu -> Modifier.border(
+            1.dp,
+            Brush.linearGradient(
+                listOf(
+                    Color(0xFFFFB478).copy(alpha = if (night) 0.55f else 0.72f),
+                    Color(0xFF7CC7D6).copy(alpha = if (night) 0.42f else 0.58f),
+                )
+            ),
+            shape,
+        )
         glass -> Modifier.border(
             1.dp,
             Brush.verticalGradient(
@@ -119,7 +130,8 @@ fun AppPanel(
         Modifier.background(
             Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = if (night) 0.08f else 0.26f),
+                    if (isFatutu) Color(0xFFFFE5CC).copy(alpha = if (night) 0.10f else 0.30f)
+                    else Color.White.copy(alpha = if (night) 0.08f else 0.26f),
                     Color.Transparent,
                 )
             ),
@@ -272,6 +284,7 @@ fun LiquidTabs(
     ) {
         val colors = MaterialTheme.colorScheme
         val glass = prefs.liquid
+        val isFatutu = prefs.themePreset == 1
         val night = LocalNightMode.current
         val slot = (maxWidth - 8.dp).coerceAtLeast(0.dp) / count
         val direction = if (rtl) -1f else 1f
@@ -286,11 +299,15 @@ fun LiquidTabs(
             val strain = if (glass && !reduce) (lag * .38f).coerceIn(-.20f, .20f) else 0f
             DockLens(if (rtl) count - 1 - x else x, lift, strain)
         }
-      val navAlpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
+        val navAlpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
         Box(Modifier.matchParentSize().shadow(if (glass) 6.dp else 1.dp, CircleShape)
             .background(colors.surfaceContainer.copy(alpha = navAlpha), CircleShape)
             .then(when {
                 !prefs.cardBorder -> Modifier
+                isFatutu -> Modifier.border(1.dp,
+                    Brush.linearGradient(listOf(
+                        Color(0xFFFFB478).copy(alpha = if (night) .60f else .78f),
+                        Color(0xFF7CC7D6).copy(alpha = if (night) .45f else .62f))), CircleShape)
                 glass -> Modifier.border(1.dp,
                     Brush.verticalGradient(listOf(Color.White.copy(alpha = if (night) .28f else .95f),
                         colors.outlineVariant.copy(alpha = .35f))), CircleShape)
@@ -307,7 +324,16 @@ fun LiquidTabs(
                         shape = CircleShape
                         shadowElevation = frame.lift * 7.dp.toPx()
                     }
-                    .background(colors.primaryContainer, CircleShape)
+                    .then(
+                        if (isFatutu) Modifier.background(
+                            Brush.horizontalGradient(
+                                if (night) listOf(Color(0xFFC85A1E), Color(0xFFFF9E4F))
+                                else listOf(Color(0xFFE07A2F), Color(0xFFFFB478))
+                            ),
+                            CircleShape,
+                        )
+                        else Modifier.background(colors.primaryContainer, CircleShape)
+                    )
                     .then(if (glass) Modifier.background(
                         Brush.linearGradient(listOf(Color.White.copy(alpha = if (night) .15f else .46f),
                             Color.Transparent, colors.primary.copy(alpha = .10f))), CircleShape)
@@ -321,7 +347,7 @@ fun LiquidTabs(
         // Only the first row participates in hit testing and accessibility.
         repeat(if (visible) 2 else 1) { pass ->
             val inside = pass == 1
-            val tint = if (inside) colors.primary else colors.onSurfaceVariant
+            val tint = if (inside) (if (isFatutu) Color(0xFFFFF8F2) else colors.primary) else colors.onSurfaceVariant
             Row(Modifier.fillMaxSize().padding(horizontal = 4.dp)
                 .then(if (inside) Modifier.clearAndSetSemantics {} else Modifier)) {
                 items.forEachIndexed { i, item ->
