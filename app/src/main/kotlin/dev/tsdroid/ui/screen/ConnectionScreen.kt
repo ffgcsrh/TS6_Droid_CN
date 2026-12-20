@@ -117,6 +117,7 @@ import dev.tsdroid.ui.icon.AppIcons
 import dev.tsdroid.ui.component.ServerEmblem
 import dev.tsdroid.ui.component.ServerEmblemPicker
 import dev.tsdroid.ui.theme.LocalAppearance
+import dev.tsdroid.ui.theme.LocalNightMode
 import dev.tsdroid.viewmodel.ConnectionViewModel
 import dev.tslib.ConnectionState
 import kotlin.math.roundToInt
@@ -858,11 +859,14 @@ private fun ActiveSessionCard(resume: () -> Unit, chat: () -> Unit) {
     val glass = prefs.uiStyle == 0 && prefs.liquid
     val alpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
     val shape = RoundedCornerShape(prefs.radius.dp)
+    val night = LocalNightMode.current
+    val isFatutu = prefs.themePreset == 1
     if (prefs.sessionAccentFill) {
-        val container = colors.primaryContainer.copy(alpha = alpha)
+        val bgMod = if (isFatutu) Modifier.background(Brush.linearGradient(if (night) listOf(Color(0xFFB8521B).copy(alpha = alpha), Color(0xFF1B495C).copy(alpha = alpha)) else listOf(Color(0xFFFFDCC2).copy(alpha = alpha), Color(0xFFCBEBF5).copy(alpha = alpha))), shape) else Modifier.background(colors.primaryContainer.copy(alpha = alpha), shape)
         val ink = colors.onPrimaryContainer
         val borderMod = when {
             !prefs.cardBorder -> Modifier
+            isFatutu -> Modifier.border(1.dp, Brush.linearGradient(listOf(Color(0xFFFFC38A).copy(alpha = 0.65f), Color(0xFF7CC7D6).copy(alpha = 0.45f))), shape)
             glass -> Modifier.border(
                 1.dp,
                 Brush.verticalGradient(
@@ -887,7 +891,7 @@ private fun ActiveSessionCard(resume: () -> Unit, chat: () -> Unit) {
             Column(
                 Modifier.fillMaxWidth()
                     .clip(shape)
-                    .background(container, shape)
+                    .then(bgMod)
                     .then(highlightMod)
                     .then(borderMod)
                     .padding(16.dp),
@@ -895,7 +899,8 @@ private fun ActiveSessionCard(resume: () -> Unit, chat: () -> Unit) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Icon(AppIcons.Channel, null, Modifier.size(18.dp), tint = ink)
-                    Text(stringResource(R.string.session_running), style = MaterialTheme.typography.labelMedium, color = ink)
+                    val runningLabel = if (isFatutu) "贝壳航标 · ${stringResource(R.string.session_running)}" else stringResource(R.string.session_running)
+                    Text(runningLabel, style = MaterialTheme.typography.labelMedium, color = ink)
                 }
                 Text(info?.name ?: stringResource(R.string.server), fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, color = ink)
