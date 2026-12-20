@@ -217,6 +217,67 @@ fun parseHexColorOrNull(raw: String?): Color? {
 }
 private val lightAccents = listOf(Color(0xFF87BCFF), Color(0xFFD3ACFF), Color(0xFF81E2D2), Color(0xFFFFB0C8))
 
+private fun seaPuzzleColorScheme(isDark: Boolean, isAmoled: Boolean): androidx.compose.material3.ColorScheme {
+    return if (isDark) {
+        val bg = if (isAmoled) Color.Black else Color(0xFF0B1A2B)
+        darkColorScheme(
+            primary = Color(0xFFFFB478),
+            onPrimary = Color(0xFF4A2100),
+            primaryContainer = Color(0xFFB8521B),
+            onPrimaryContainer = Color(0xFFFFF1E5),
+            secondary = Color(0xFF7CC7D6),
+            onSecondary = Color(0xFF003642),
+            secondaryContainer = Color(0xFF1B495C),
+            onSecondaryContainer = Color(0xFFCBEBF5),
+            tertiary = Color(0xFFF4B8C4),
+            onTertiary = Color(0xFF4C1F2B),
+            tertiaryContainer = Color(0xFF673542),
+            onTertiaryContainer = Color(0xFFFFD9E0),
+            background = bg,
+            onBackground = Color(0xFFF5F2EE),
+            surface = bg,
+            onSurface = Color(0xFFF5F2EE),
+            surfaceVariant = Color(0xFF1F3852),
+            onSurfaceVariant = Color(0xFFC2D1E0),
+            outline = Color(0xFF6B89A8),
+            outlineVariant = Color(0xFF2E5278),
+            surfaceContainerLowest = if (isAmoled) Color.Black else Color(0xFF071320),
+            surfaceContainerLow = if (isAmoled) Color(0xFF0D1724) else Color(0xFF0F2136),
+            surfaceContainer = Color(0xFF132942),
+            surfaceContainerHigh = Color(0xFF1A3554),
+            surfaceContainerHighest = Color(0xFF224266),
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFFC85A1E),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFFFDCC2),
+            onPrimaryContainer = Color(0xFF3D1800),
+            secondary = Color(0xFF1F5F7A),
+            onSecondary = Color.White,
+            secondaryContainer = Color(0xFFCBEBF5),
+            onSecondaryContainer = Color(0xFF001F29),
+            tertiary = Color(0xFF8E4D60),
+            onTertiary = Color.White,
+            tertiaryContainer = Color(0xFFFFD9E2),
+            onTertiaryContainer = Color(0xFF3B0B1C),
+            background = Color(0xFFF8F5F0),
+            onBackground = Color(0xFF162434),
+            surface = Color(0xFFF8F5F0),
+            onSurface = Color(0xFF162434),
+            surfaceVariant = Color(0xFFE2E8EE),
+            onSurfaceVariant = Color(0xFF435364),
+            outline = Color(0xFF728395),
+            outlineVariant = Color(0xFFC7D1DC),
+            surfaceContainerLowest = Color.White,
+            surfaceContainerLow = Color(0xFFF4F0EA),
+            surfaceContainer = Color(0xFFEEE9E1),
+            surfaceContainerHigh = Color(0xFFE6E1D8),
+            surfaceContainerHighest = Color(0xFFDDD8CE),
+        )
+    }
+}
+
 @Composable
 fun TsDroidTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -236,7 +297,9 @@ fun TsDroidTheme(
         val baseStyle = paletteStyles[prefs.colorStyle.coerceIn(0, paletteStyles.lastIndex)].second
         if (prefs.colorSpec == 1 && prefs.colorStyle == 0) PaletteStyle.Expressive else baseStyle
     }        
-    val scheme = if (prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val scheme = if (prefs.themePreset == 1) {
+        remember(dark, isAmoled) { seaPuzzleColorScheme(dark, isAmoled) }
+    } else if (prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         remember(dark, isAmoled, context) {
             val base = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             if (isAmoled) base.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black) else base
