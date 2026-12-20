@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,7 +86,7 @@ internal fun ChatWallpaper(pattern: ChatPattern, modifier: Modifier = Modifier, 
     val dark = LocalNightMode.current
     val palette = if (dark) spec.dark else spec.light
     val base = MaterialTheme.colorScheme.background
-val prefs = LocalAppearance.current
+    val prefs = LocalAppearance.current
     val customPath = if (!sample) prefs.chatWallpaperPath else ""
     val customBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = customPath) {
         value = if (customPath.isNotBlank()) {
@@ -113,17 +114,54 @@ val prefs = LocalAppearance.current
         }
         return
     }
-val chatPalette = if (customBitmap == null && !sample && prefs.themePreset == 1 && pattern == ChatPattern.OCEAN) {
-if (dark) listOf(Color(0xFF3E2212), Color(0xFF0E2A47), Color(0xFF071320))
-else listOf(Color(0xFFFFDEC2), Color(0xFFD6EEF6), Color(0xFFF8F5F0))
-} else palette
-    
-    val gradient = LocalAppearance.current.gradient && chatPalette.isNotEmpty()
+    if (!sample && prefs.themePreset == 1) {
+        val oceanIcons = ChatPattern.OCEAN.wallpaper.icons.map { rememberVectorPainter(it) }
+        val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Modifier.blur((prefs.wallpaperBlur.coerceAtLeast(6)).dp)
+        } else Modifier
+        val dimBase = (prefs.wallpaperDim.coerceIn(20, 80)) / 100f
+        val scrimColors = if (dark) {
+            listOf(Color(0xFF2E1A10).copy(alpha = (dimBase + 0.14f).coerceAtMost(0.86f)), Color(0xFF0A1D33).copy(alpha = (dimBase + 0.24f).coerceAtMost(0.90f)))
+        } else {
+            listOf(Color(0xFFFFEFE0).copy(alpha = (dimBase + 0.26f).coerceAtMost(0.88f)), Color(0xFFEAF4F8).copy(alpha = (dimBase + 0.30f).coerceAtMost(0.90f)))
+        }
+        val fatutuInk = ColorFilter.tint((if (dark) Color(0xFFFFD9B3) else Color(0xFF1F5F7A)).copy(alpha = 0.11f))
+        Box(modifier.background(base)) {
+            Image(
+                painter = painterResource(R.drawable.theme_fatutu_bg),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().then(blurModifier),
+            )
+            Box(
+                Modifier.fillMaxSize().background(Brush.verticalGradient(scrimColors)).drawBehind {
+                    val pitch = 52.dp.toPx()
+                    for (row in 0..(size.height / pitch).toInt() + 1) {
+                        for (col in 0..(size.width / pitch).toInt() + 1) {
+                            val seed = row * 37 + col * 17
+                            val icon = oceanIcons[(row * 3 + col * 5 + row / 2) % oceanIcons.size]
+                            val side = pitch * (.40f + (seed % 11) * .015f)
+                            val x = (col + (row % 2) * .5f) * pitch
+                            val y = (row + .22f + seed % 5 * .04f) * pitch
+                            withTransform({
+                                translate(x - side / 2, y - side / 2)
+                                rotate((seed * 13 % 67 - 33).toFloat(), Offset(side / 2, side / 2))
+                            }) {
+                                with(icon) { draw(Size(side, side), colorFilter = fatutuInk) }
+                            }
+                        }
+                    }
+                }
+            )
+        }
+        return
+    }
+    val gradient = LocalAppearance.current.gradient && palette.isNotEmpty()
     val icons = spec.icons.map { rememberVectorPainter(it) }
     val ink = ColorFilter.tint((if (dark) Color.White else Color(0xFF163853))
         .copy(alpha = if (sample) .32f else .105f))
     Box(modifier.background(base).drawBehind {
-        if (gradient) drawRect(Brush.linearGradient(chatPalette))
+        if (gradient) drawRect(Brush.linearGradient(palette))
         if (icons.isEmpty()) return@drawBehind
         // Position in dp, independent of the message list and keyboard height.
         val pitch = (if (sample) 25.dp else 48.dp).toPx()
@@ -173,31 +211,38 @@ internal fun ChatPatternPicker(selected: ChatPattern, onSelect: (ChatPattern) ->
         }
     }
 }
+
 internal data class ThemePresetItem(
     val id: Int,
     val title: String,
+    val subtitle: String,
     val gradientDark: List<Color>,
     val gradientLight: List<Color>,
     val accentDot: Color,
     val chatPattern: ChatPattern?,
+    val previewDrawableRes: Int? = null,
 )
 
 internal val themePresetItems = listOf(
     ThemePresetItem(
         id = 0,
-        title = "默认主题",
+        title = "自由定制",
+        subtitle = "自选配色与壁纸",
         gradientDark = listOf(Color(0xFF1F2B3D), Color(0xFF151922)),
         gradientLight = listOf(Color(0xFFE3ECFA), Color(0xFFF4F6FA)),
         accentDot = Color(0xFF1765DE),
         chatPattern = null,
+        previewDrawableRes = null,
     ),
     ThemePresetItem(
         id = 1,
-        title = "海屿拼图",
+        title = "图图石子",
+        subtitle = "贝壳海屿",
         gradientDark = listOf(Color(0xFF5A2C12), Color(0xFF0E2A47)),
         gradientLight = listOf(Color(0xFFFFD8B8), Color(0xFFCBEBF5)),
         accentDot = Color(0xFFFF9E4F),
         chatPattern = ChatPattern.OCEAN,
+        previewDrawableRes = R.drawable.theme_fatutu_bg,
     ),
 )
 
@@ -210,7 +255,7 @@ internal fun ThemePresetPicker(
     val colors = MaterialTheme.colorScheme
     val dark = LocalNightMode.current
     Column(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("专属主题", style = MaterialTheme.typography.titleMedium)
+        Text("主题方案", style = MaterialTheme.typography.titleMedium)
         themePresetItems.chunked(3).forEach { group ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 group.forEach { preset ->
@@ -222,13 +267,31 @@ internal fun ThemePresetPicker(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(
-                            Modifier.fillMaxWidth().height(65.dp).clip(shape)
+                            Modifier.fillMaxWidth().height(76.dp).clip(shape)
                                 .background(Brush.linearGradient(bg))
                                 .border(if (chosen) 2.dp else 1.dp, if (chosen) colors.primary else colors.outlineVariant, shape)
                         ) {
+                            if (preset.previewDrawableRes != null) {
+                                Image(
+                                    painter = painterResource(preset.previewDrawableRes),
+                                    contentDescription = preset.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                Box(
+                                    Modifier.fillMaxSize().background(
+                                        Brush.verticalGradient(
+                                            0f to Color.Transparent,
+                                            0.65f to Color.Black.copy(alpha = 0.12f),
+                                            1f to Color.Black.copy(alpha = 0.42f),
+                                        )
+                                    )
+                                )
+                            }
                             Box(
                                 Modifier.align(Alignment.TopEnd).padding(6.dp).size(10.dp)
                                     .clip(CircleShape).background(preset.accentDot)
+                                    .border(1.dp, Color.White.copy(alpha = 0.75f), CircleShape)
                             )
                             if (chosen) {
                                 Icon(
@@ -240,12 +303,21 @@ internal fun ThemePresetPicker(
                         }
                         Text(
                             preset.title,
-                            Modifier.padding(top = 4.dp),
+                            Modifier.padding(top = 5.dp),
                             color = if (chosen) colors.primary else colors.onSurface,
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (preset.subtitle.isNotBlank()) {
+                            Text(
+                                preset.subtitle,
+                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
                 repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
