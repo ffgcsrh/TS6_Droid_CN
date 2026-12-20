@@ -68,6 +68,7 @@ val wallpaperSeedHex: String = "",
     val cardBorder: Boolean = true,
     val sessionAccentFill: Boolean = true,
     val themePreset: Int = 0,
+    val avoidMediaFocusSteal: Boolean = true,
 )
 
 private val modeKey = intPreferencesKey("theme_mode")
@@ -94,6 +95,7 @@ private val uiOpacityKey = intPreferencesKey("theme_ui_opacity")
 private val cardBorderKey = booleanPreferencesKey("theme_card_border")
 private val sessionAccentFillKey = booleanPreferencesKey("theme_session_accent_fill")
 private val themePresetKey = intPreferencesKey("theme_preset")
+private val avoidMediaFocusStealKey = booleanPreferencesKey("audio_avoid_media_focus_steal")
 
 class SettingsStore(private val context: Context) {
     val appearance = context.settingsDataStore.data.map { p ->
@@ -122,6 +124,7 @@ class SettingsStore(private val context: Context) {
             cardBorder = p[cardBorderKey] ?: true,
             sessionAccentFill = p[sessionAccentFillKey] ?: true,
             themePreset = (p[themePresetKey] ?: 0).coerceIn(0, 1),
+            avoidMediaFocusSteal = p[avoidMediaFocusStealKey] ?: true,
         )
     }.distinctUntilChanged()
 
@@ -151,6 +154,7 @@ class SettingsStore(private val context: Context) {
             p[cardBorderKey] = value.cardBorder
             p[sessionAccentFillKey] = value.sessionAccentFill
             p[themePresetKey] = value.themePreset
+            p[avoidMediaFocusStealKey] = value.avoidMediaFocusSteal
         }
     }
 
