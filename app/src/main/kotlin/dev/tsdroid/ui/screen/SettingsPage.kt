@@ -226,6 +226,7 @@ fun SettingsPage(
                 when (page) {
 R.string.app_theme -> {
     var showCustomHexDialog by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
     var showStyleMenu by remember { mutableStateOf(false) }
     var showSpecMenu by remember { mutableStateOf(false) }
     var showUiStyleMenu by remember { mutableStateOf(false) }
@@ -296,6 +297,58 @@ R.string.app_theme -> {
         sessionAccentFill = prefs.sessionAccentFill,
         modifier = Modifier.align(Alignment.CenterHorizontally)
     )
+
+    // 专属主题卡片：海屿拼图
+    AppCard(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFFFF9E4F), Color(0xFF1A4674))))
+                        .border(1.dp, Color(0xFFFFD8B8).copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                )
+                Column {
+                    Text("海屿拼图 · 专属主题", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("深海夜蓝 · 落日暖橘 · 液态玻璃", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            FilledTonalButton(
+                onClick = {
+                    if (prefs.themePreset == 1) {
+                        update(prefs.copy(themePreset = 0))
+                    } else {
+                        update(
+                            prefs.copy(
+                                themePreset = 1,
+                                uiStyle = 0,
+                                liquid = true,
+                                gradient = true,
+                                uiOpacity = 76,
+                                cardBorder = true,
+                                sessionAccentFill = true,
+                                radius = 24,
+                                dynamicColor = false,
+                                seedFromWallpaper = false,
+                                customAccentHex = "",
+                            )
+                        )
+                    }
+                }
+            ) {
+                Text(if (prefs.themePreset == 1) "已启用" else "一键应用")
+            }
+        }
+    }
 
     // 卡片 1：界面风格、显示模式与圆角
     AppCard(Modifier.fillMaxWidth()) {
@@ -368,7 +421,7 @@ R.string.app_theme -> {
                         selected = selected,
                         contentDescription = name,
                         onClick = {
-                            update(prefs.copy(accent = i, customAccentHex = "", dynamicColor = false, seedFromWallpaper = false))
+                            update(prefs.copy(themePreset = 0, accent = i, customAccentHex = "", dynamicColor = false, seedFromWallpaper = false))
                         }
                     )
                 }
@@ -394,12 +447,12 @@ R.string.app_theme -> {
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 SettingsSwitchRow("跟随系统壁纸取色", prefs.dynamicColor) {
-                    update(prefs.copy(dynamicColor = it, seedFromWallpaper = if (it) false else prefs.seedFromWallpaper))
+                    update(prefs.copy(themePreset = 0, dynamicColor = it, seedFromWallpaper = if (it) false else prefs.seedFromWallpaper))
                 }
             }
             if (prefs.appWallpaperPath.isNotBlank()) {
                 SettingsSwitchRow("跟随软件壁纸取色", prefs.seedFromWallpaper) {
-                    update(prefs.copy(seedFromWallpaper = it, dynamicColor = if (it) false else prefs.dynamicColor))
+                    update(prefs.copy(themePreset = 0, seedFromWallpaper = it, dynamicColor = if (it) false else prefs.dynamicColor))
                 }
             }
             Box(Modifier.fillMaxWidth()) {
@@ -530,7 +583,7 @@ R.string.app_theme -> {
                     value = draftUiOpacity,
                     onValueChange = { draftUiOpacity = it },
                     onValueChangeFinished = { update(prefs.copy(uiOpacity = draftUiOpacity.roundToInt())) },
-                    valueRange = 35f..100f
+                    valueRange = 0f..100f
                 )
             }
             SettingsSwitchRow("卡片高光描边", prefs.cardBorder) {
@@ -551,13 +604,55 @@ R.string.app_theme -> {
         }
     }
 
+    // 恢复默认外观（带二次确认警告）
+    AppCard(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { showResetDialog = true }
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "恢复默认外观",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.error,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text("恢复默认外观？") },
+            text = { Text("确定要重置所有外观设置吗？这会恢复默认界面风格、主题配色、透明度与圆角，并清除已设置的自定义壁纸，操作无法撤销。") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (prefs.appWallpaperPath.isNotBlank()) runCatching { File(prefs.appWallpaperPath).delete() }
+                        if (prefs.chatWallpaperPath.isNotBlank()) runCatching { File(prefs.chatWallpaperPath).delete() }
+                        update(Appearance())
+                        showResetDialog = false
+                    }
+                ) {
+                    Text("确认恢复", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) { Text("取消") }
+            }
+        )
+    }
+
     if (showCustomHexDialog) {
         VisualColorPickerDialog(
             initialColor = customColor ?: accents[prefs.accent.coerceIn(0, accents.lastIndex)],
             onDismiss = { showCustomHexDialog = false },
             onConfirm = { picked ->
                 val hex = "#%06X".format(picked.toArgb() and 0xFFFFFF)
-                update(prefs.copy(customAccentHex = hex, dynamicColor = false, seedFromWallpaper = false))
+                update(prefs.copy(themePreset = 0, customAccentHex = hex, dynamicColor = false, seedFromWallpaper = false))
                 showCustomHexDialog = false
             }
         )
@@ -1163,13 +1258,11 @@ private fun ThemeMiniPreview(
     val cardCorner = RoundedCornerShape((radiusDp * 0.62f).coerceIn(8f, 18f).dp)
     val outerShape = RoundedCornerShape(24.dp)
     val colors = MaterialTheme.colorScheme
-    val alpha = (uiOpacity / 100f).coerceIn(0.35f, 1f)
+    val alpha = (uiOpacity / 100f).coerceIn(0f, 1f)
     val bgTop = if (useGradient) colors.primaryContainer else colors.background
     val bgBottom = colors.background
     val cardBg = (if (useLiquid) colors.surfaceContainer else colors.surfaceContainerHigh).copy(alpha = alpha)
-    val sessionBg = if (sessionAccentFill) {
-        colors.primaryContainer.copy(alpha = if (useLiquid) alpha else alpha.coerceAtLeast(0.88f))
-    } else cardBg
+    val sessionBg = if (sessionAccentFill) colors.primaryContainer.copy(alpha = alpha) else cardBg
     val sessionInk = if (sessionAccentFill) colors.onPrimaryContainer else colors.onSurface
     val cardStroke = if (cardBorder) {
         Modifier.border(
