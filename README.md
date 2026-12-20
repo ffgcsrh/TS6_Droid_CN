@@ -15,7 +15,7 @@
 
 QQ群号 **1140408674**（由上游汉化版 `YUAXI/TS6_Droid_CN` 维护）
 
-与本三改衍生版相关的问题、功能建议或 Bug，请优先在本仓库 [提交 Issue](https://github.com/ffgcsrh/TS6_Droid_CN/issues/new)（避免给上游造成困扰）。反馈时请附上应用版本、手机型号、Android 版本和复现步骤，截图前请遮挡服务器地址和个人信息。
+与本四改龙版相关的问题、功能建议或 Bug，请优先在本仓库 [提交 Issue](https://github.com/ffgcsrh/TS6_Droid_CN/issues/new)（避免给上游造成困扰）。反馈时请附上应用版本、手机型号、Android 版本和复现步骤，截图前请遮挡服务器地址和个人信息。
 
 </td>
 </tr>
@@ -133,8 +133,8 @@ keytool -genkey -v -keystore release.keystore -alias ts6droid -keyalg RSA -keysi
 
 感谢原作者 [Grégory D](https://github.com/flamme-demon/TS6_Droid)、上游汉化与二开作者 [yuaxi](https://github.com/YUAXI/TS6_Droid_CN)、三改作者 [L0ckS3N](https://github.com/L0ckS3N/TS6_Droid_CN) 以及所有为本项目做出贡献的开发者！
 
-<a href="https://github.com/L0ckS3N/TS6_Droid_CN/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=L0ckS3N/TS6_Droid_CN" />
+<a href="https://github.com/ffgcsrh/TS6_Droid_CN/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=ffgcsrh/TS6_Droid_CN" />
 </a>
 
 ## 更新日志
