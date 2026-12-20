@@ -51,6 +51,10 @@ import dev.tsdroid.ui.icon.AppIcons
 import dev.tsdroid.ui.theme.LocalAppearance
 import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalUiStyle
+import dev.tsdroid.ui.theme.LocalNightMode
+import dev.tsdroid.ui.theme.exclusiveCardShape
+import dev.tsdroid.ui.theme.exclusiveThemeOrNull
+import androidx.compose.ui.graphics.Brush
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
 import dev.tsdroid.ui.theme.neuSurface
 import dev.tslib.Channel
@@ -175,16 +179,24 @@ fun ChannelTree(
                     val end = treeItems.getOrNull(index + 1) !is TreeItem.UserNode
                     val top = if (start) radius else 0.dp
                     val bottom = if (end) radius else 0.dp
-                    val card = RoundedCornerShape(top, top, bottom, bottom)
+                    val exclusive = exclusiveThemeOrNull(prefs.themePreset)
+                    val night = LocalNightMode.current
+                    val card = if (exclusive != null && start && end) exclusiveCardShape(prefs.themePreset, prefs.radius)
+                        else RoundedCornerShape(top, top, bottom, bottom)
                     val depth = when (item) {
                         is TreeItem.ChannelNode -> item.depth
                         is TreeItem.UserNode -> item.depth - 1
                     }
                     val placement = if (reduced) Modifier else Modifier.animateItem()
+                    val exBorderMod = if (exclusive != null && !spacer && prefs.cardBorder) {
+                        val cols = if (night) exclusive.borderColorsDark else exclusive.borderColorsLight
+                        Modifier.border(0.9.dp, Brush.linearGradient(cols.map { it.copy(alpha = if (night) 0.52f else 0.68f) }), card)
+                    } else Modifier
                     Box(
                         placement.fillMaxWidth()
                             .padding(start = (depth.coerceAtMost(5) * 10).dp, bottom = if (end) 8.dp else 0.dp)
-                            .background(if (spacer) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .91f), card),
+                            .background(if (spacer) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = (prefs.uiOpacity / 100f).coerceIn(0.65f, 0.96f)), card)
+                            .then(exBorderMod),
                     ) {
                         when (item) {
                             is TreeItem.ChannelNode -> ChannelRow(
