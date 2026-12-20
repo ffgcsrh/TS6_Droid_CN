@@ -1,8 +1,8 @@
-# TS6 Droid 简中版（L0ckS3N 三改衍生版）
+# TS6 Droid 简中版（四改龙版）
 
-一款轻量的 Android 端 TeamSpeak 3 / 6 客户端。加入语音频道，和队友群聊、私信、按住密聊或互相戳一下，切到游戏后也能用悬浮窗控制麦克风。本仓库为 [L0ckS3N/TS6_Droid_CN](https://github.com/L0ckS3N/TS6_Droid_CN) 维护的三改版本，基于 [YUAXI/TS6_Droid_CN](https://github.com/YUAXI/TS6_Droid_CN)（汉化与二开）及 [flamme-demon/TS6_Droid](https://github.com/flamme-demon/TS6_Droid)（原作者 Grégory D）持续改进。
+一款轻量的 Android 端 TeamSpeak 3 / 6 客户端。加入语音频道，和队友群聊、私信、按住密聊或互相戳一下，切到游戏后也能用悬浮窗控制麦克风。本仓库为 [ffgcsrh/TS6_Droid_CN](https://github.com/ffgcsrh/TS6_Droid_CN) 维护的四改龙版，基于 [L0ckS3N/TS6_Droid_CN](https://github.com/L0ckS3N/TS6_Droid_CN)（三改衍生版）、[YUAXI/TS6_Droid_CN](https://github.com/YUAXI/TS6_Droid_CN)（汉化与二开）及 [flamme-demon/TS6_Droid](https://github.com/flamme-demon/TS6_Droid)（原作者 Grégory D）持续改进。
 
-**[下载最新 APK](https://github.com/L0ckS3N/TS6_Droid_CN/releases/latest)** · Android 10 及以上 · arm64-v8a · [更新日志](#更新日志) · [提交 Issue](https://github.com/L0ckS3N/TS6_Droid_CN/issues/new)
+**[下载最新 APK](https://github.com/ffgcsrh/TS6_Droid_CN/releases/latest)** · Android 10 及以上 · arm64-v8a · [更新日志](#更新日志) · [提交 Issue](https://github.com/ffgcsrh/TS6_Droid_CN/issues/new)
 
 ## 交流与反馈
 
@@ -15,7 +15,7 @@
 
 QQ群号 **1140408674**（由上游汉化版 `YUAXI/TS6_Droid_CN` 维护）
 
-与本三改衍生版相关的问题、功能建议或 Bug，请优先在本仓库 [提交 Issue](https://github.com/L0ckS3N/TS6_Droid_CN/issues/new)（避免给上游造成困扰）。反馈时请附上应用版本、手机型号、Android 版本和复现步骤，截图前请遮挡服务器地址和个人信息。
+与本三改衍生版相关的问题、功能建议或 Bug，请优先在本仓库 [提交 Issue](https://github.com/ffgcsrh/TS6_Droid_CN/issues/new)（避免给上游造成困扰）。反馈时请附上应用版本、手机型号、Android 版本和复现步骤，截图前请遮挡服务器地址和个人信息。
 
 </td>
 </tr>
@@ -35,6 +35,14 @@ QQ群号 **1140408674**（由上游汉化版 `YUAXI/TS6_Droid_CN` 维护）
 | 收藏与外观 | 支持**原版（液态灵动）/ Google Material Design 3（含 Android 12+ 动态取色）/ 新拟物（可调立体深度）**三套 UI 风格实时热切换；内置六款服务器图标、五套聊天涂鸦、深浅主题和减少动态效果选项。 |
 | 文件与身份 | 管理频道文件，支持上传、下载、分享及身份文件导入导出。 |
 | 连接与更新 | 支持断线重连、可选的后台会话恢复（默认关闭，可在设置开启）、应用内更新和诊断日志。 |
+
+## 四改龙版新增与定制细节
+
+- **专属角色主题「图图石子 · 贝壳海屿」全应用适配**：内置《重返未来：1999》图图石子高清插画壁纸与经典台词名片，全应用适配落日橙至海沫青双色玻璃高光描边、落日暖橙悬浮底栏滑块、主页「贝壳航标」落日海渐变会话卡片，以及柔焦插画+海洋贝壳纹样专属聊天室背景；支持多主题网格扩展。
+- **外观与动效重构及智能联动**：顶部实时预览图同步壁纸、透明度、描边与会话卡片；「主题方案」置顶，开启专属主题后自动隐藏冲突选项并仅保留「专属主题微调」；自由定制模式融合上游原版液态玻璃、Material Design 3、新拟物（Neumorphism）三套界面风格，自动联动动态取色与风格专属开关。
+- **深度外观定制**：支持 0%–100% 全范围界面透明度、纯黑（AMOLED）模式、6 种三色球与彩虹色盘/色号自定义主题色、主页与聊天室相册壁纸（含遮罩、Android 12+ 高斯模糊、软件壁纸取色）、卡片高光描边、首页会话卡片强调色填充与反色、以及带二次确认弹窗的「恢复默认外观」。
+- **媒体播放防打断（音频焦点优化）**：设置 → 音频新增「不抢占媒体音频焦点（默认开启）」，修复开启语音或后台悬浮窗时 PiliPlus、网易云音乐等媒体应用自动暂停的问题。
+- **头像裁剪与测试版体验**：修复头像裁剪上下左右边界约束；支持与原版共存安装，外观页顶部显示当前测试版本号，配合固定签名缓存支持直接覆盖升级。
 
 ## 三改新增功能预览
 
