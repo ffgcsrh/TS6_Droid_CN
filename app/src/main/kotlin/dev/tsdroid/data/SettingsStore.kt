@@ -81,6 +81,10 @@ val uiOpacity: Int = 88,
 val cardBorder: Boolean = true,
 val sessionAccentFill: Boolean = true,
 val themePreset: Int = 0,
+val themeOverlayStyle: Int = 0,
+val themeShowChibi: Boolean = true,
+val themeUdimoNav: Boolean = true,
+val themeMotion: Boolean = true,
 val avoidMediaFocusSteal: Boolean = true,
 )
 
@@ -111,6 +115,10 @@ private val uiOpacityKey = intPreferencesKey("theme_ui_opacity")
 private val cardBorderKey = booleanPreferencesKey("theme_card_border")
 private val sessionAccentFillKey = booleanPreferencesKey("theme_session_accent_fill")
 private val themePresetKey = intPreferencesKey("theme_preset")
+private val themeOverlayStyleKey = intPreferencesKey("theme_overlay_style")
+private val themeShowChibiKey = booleanPreferencesKey("theme_show_chibi")
+private val themeUdimoNavKey = booleanPreferencesKey("theme_udimo_nav")
+private val themeMotionKey = booleanPreferencesKey("theme_motion")
 private val avoidMediaFocusStealKey = booleanPreferencesKey("audio_avoid_media_focus_steal")
 
 class SettingsStore(private val context: Context) {
@@ -142,7 +150,11 @@ class SettingsStore(private val context: Context) {
             uiOpacity = (p[uiOpacityKey] ?: 88).coerceIn(0, 100),
             cardBorder = p[cardBorderKey] ?: true,
             sessionAccentFill = p[sessionAccentFillKey] ?: true,
-            themePreset = (p[themePresetKey] ?: 0).coerceIn(0, 1),
+            themePreset = (p[themePresetKey] ?: 0).coerceIn(0, 4),
+            themeOverlayStyle = (p[themeOverlayStyleKey] ?: 0).coerceIn(0, 3),
+            themeShowChibi = p[themeShowChibiKey] ?: true,
+            themeUdimoNav = p[themeUdimoNavKey] ?: true,
+            themeMotion = p[themeMotionKey] ?: true,
             avoidMediaFocusSteal = p[avoidMediaFocusStealKey] ?: true,
         )
     }.distinctUntilChanged()
@@ -176,6 +188,10 @@ class SettingsStore(private val context: Context) {
             p[cardBorderKey] = value.cardBorder
             p[sessionAccentFillKey] = value.sessionAccentFill
             p[themePresetKey] = value.themePreset
+            p[themeOverlayStyleKey] = value.themeOverlayStyle
+            p[themeShowChibiKey] = value.themeShowChibi
+            p[themeUdimoNavKey] = value.themeUdimoNav
+            p[themeMotionKey] = value.themeMotion
             p[avoidMediaFocusStealKey] = value.avoidMediaFocusSteal
         }
     }
