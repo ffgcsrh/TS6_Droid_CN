@@ -199,6 +199,7 @@ internal fun ThemeMiniPreview(
         }
     }
 }
+}
 
 @Composable
 internal fun VisualColorPickerDialog(
