@@ -494,7 +494,7 @@ class TsConnectionService : LifecycleService(), ViewModelStoreOwner, SavedStateR
 
         // The setting can change while a session runs, and it changes what the window does.
         SettingsStore(this).language.onEach { appLanguageTag = it }.launchIn(serviceScope)
-        SettingsStore(this).appearance.onEach { startOverlayCollapsed = it.startCollapsed }.launchIn(serviceScope)
+        SettingsStore(this).appearance.onEach { startOverlayCollapsed = it.startCollapsed; audioBridge.setAvoidMediaFocusSteal(it.avoidMediaFocusSteal) }.launchIn(serviceScope)
         SettingsStore(this).enableFloatingWindow.onEach { enabled ->
             overlayEnabled = enabled
             updateOverlayVisibility()
