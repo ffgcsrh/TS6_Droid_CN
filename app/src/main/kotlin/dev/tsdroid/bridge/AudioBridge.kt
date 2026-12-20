@@ -778,9 +778,10 @@ class AudioBridge(
                 // back, so a finished call or closed media app restores full volume
                 // without needing a reconnect.
                 AudioManager.AUDIOFOCUS_LOSS -> {
-                    duckedByFocus = true
+                    duckedByFocus = false
                     suspendOutput(false)
-                    startFocusRetry()
+                    focusRetryJob?.cancel()
+                    focusRetryJob = null
                 }
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> suspendOutput(true)
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> duckedByFocus = true
@@ -800,8 +801,7 @@ class AudioBridge(
         audioFocusRequest = request
         if (manager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             Log.w(TAG, "Audio focus not granted; ducking output until focus is available")
-            duckedByFocus = true
-            startFocusRetry()
+            duckedByFocus = false
         }
     }
 
