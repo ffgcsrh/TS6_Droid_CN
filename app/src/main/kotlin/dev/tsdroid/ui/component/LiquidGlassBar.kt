@@ -186,7 +186,7 @@ fun AppPanel(
                 PanelRole.FullScreen -> 0.dp
             }
             val borderMod = if (
-                (role == PanelRole.Card && (prefs.m3OutlinedCards || prefs.cardBorder)) ||
+                (role == PanelRole.Card && prefs.m3OutlinedCards) ||
                 role == PanelRole.Menu
             ) {
                 Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), shape)
@@ -306,9 +306,11 @@ private fun M3BottomNavBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val prefs = LocalAppearance.current
+    val alpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
     NavigationBar(
         modifier = modifier,
-        containerColor = colors.surfaceContainer,
+        containerColor = colors.surfaceContainer.copy(alpha = alpha),
         tonalElevation = 0.dp,
     ) {
         items.forEachIndexed { index, item ->
