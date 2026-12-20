@@ -843,7 +843,7 @@ private fun ActiveSessionCard(resume: () -> Unit, chat: () -> Unit) {
     val prefs = LocalAppearance.current
     val colors = MaterialTheme.colorScheme
     val glass = prefs.uiStyle == 0 && prefs.liquid
-    val alpha = (prefs.uiOpacity / 100f).coerceIn(0.45f, 1f)
+    val alpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
     val shape = RoundedCornerShape(prefs.radius.dp)
     if (prefs.sessionAccentFill) {
         val container = colors.primaryContainer.copy(alpha = alpha)
