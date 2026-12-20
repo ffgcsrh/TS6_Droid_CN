@@ -131,7 +131,7 @@ keytool -genkey -v -keystore release.keystore -alias ts6droid -keyalg RSA -keysi
 
 ## 贡献者
 
-感谢原作者 [Grégory D](https://github.com/flamme-demon/TS6_Droid)、上游汉化与二开作者 [yuaxi](https://github.com/YUAXI/TS6_Droid_CN) 以及所有为本项目做出贡献的开发者！
+感谢原作者 [Grégory D](https://github.com/flamme-demon/TS6_Droid)、上游汉化与二开作者 [yuaxi](https://github.com/YUAXI/TS6_Droid_CN)、三改作者 [L0ckS3N](https://github.com/L0ckS3N/TS6_Droid_CN) 以及所有为本项目做出贡献的开发者！
 
 <a href="https://github.com/L0ckS3N/TS6_Droid_CN/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=L0ckS3N/TS6_Droid_CN" />
