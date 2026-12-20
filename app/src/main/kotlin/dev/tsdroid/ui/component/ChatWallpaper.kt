@@ -113,12 +113,17 @@ val prefs = LocalAppearance.current
         }
         return
     }
-    val gradient = LocalAppearance.current.gradient && palette.isNotEmpty()
+val chatPalette = if (customBitmap == null && !sample && prefs.themePreset == 1 && pattern == ChatPattern.OCEAN) {
+if (dark) listOf(Color(0xFF3E2212), Color(0xFF0E2A47), Color(0xFF071320))
+else listOf(Color(0xFFFFDEC2), Color(0xFFD6EEF6), Color(0xFFF8F5F0))
+} else palette
+    
+    val gradient = LocalAppearance.current.gradient && chatPalette.isNotEmpty()
     val icons = spec.icons.map { rememberVectorPainter(it) }
     val ink = ColorFilter.tint((if (dark) Color.White else Color(0xFF163853))
         .copy(alpha = if (sample) .32f else .105f))
     Box(modifier.background(base).drawBehind {
-        if (gradient) drawRect(Brush.linearGradient(palette))
+        if (gradient) drawRect(Brush.linearGradient(chatPalette))
         if (icons.isEmpty()) return@drawBehind
         // Position in dp, independent of the message list and keyboard height.
         val pitch = (if (sample) 25.dp else 48.dp).toPx()
@@ -164,6 +169,86 @@ internal fun ChatPatternPicker(selected: ChatPattern, onSelect: (ChatPattern) ->
                             style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            }
+        }
+    }
+}
+internal data class ThemePresetItem(
+    val id: Int,
+    val title: String,
+    val gradientDark: List<Color>,
+    val gradientLight: List<Color>,
+    val accentDot: Color,
+    val chatPattern: ChatPattern?,
+)
+
+internal val themePresetItems = listOf(
+    ThemePresetItem(
+        id = 0,
+        title = "默认主题",
+        gradientDark = listOf(Color(0xFF1F2B3D), Color(0xFF151922)),
+        gradientLight = listOf(Color(0xFFE3ECFA), Color(0xFFF4F6FA)),
+        accentDot = Color(0xFF1765DE),
+        chatPattern = null,
+    ),
+    ThemePresetItem(
+        id = 1,
+        title = "海屿拼图",
+        gradientDark = listOf(Color(0xFF5A2C12), Color(0xFF0E2A47)),
+        gradientLight = listOf(Color(0xFFFFD8B8), Color(0xFFCBEBF5)),
+        accentDot = Color(0xFFFF9E4F),
+        chatPattern = ChatPattern.OCEAN,
+    ),
+)
+
+@Composable
+internal fun ThemePresetPicker(
+    selectedId: Int,
+    onSelect: (ThemePresetItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val dark = LocalNightMode.current
+    Column(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("专属主题", style = MaterialTheme.typography.titleMedium)
+        themePresetItems.chunked(3).forEach { group ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                group.forEach { preset ->
+                    val chosen = selectedId == preset.id
+                    val shape = RoundedCornerShape(14.dp)
+                    val bg = if (dark) preset.gradientDark else preset.gradientLight
+                    Column(
+                        Modifier.weight(1f).clip(shape).selectable(chosen, role = Role.RadioButton) { onSelect(preset) },
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().height(65.dp).clip(shape)
+                                .background(Brush.linearGradient(bg))
+                                .border(if (chosen) 2.dp else 1.dp, if (chosen) colors.primary else colors.outlineVariant, shape)
+                        ) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).padding(6.dp).size(10.dp)
+                                    .clip(CircleShape).background(preset.accentDot)
+                            )
+                            if (chosen) {
+                                Icon(
+                                    AppIcons.Confirm, null,
+                                    Modifier.align(Alignment.Center).background(colors.primary, CircleShape).padding(4.dp).size(16.dp),
+                                    colors.onPrimary
+                                )
+                            }
+                        }
+                        Text(
+                            preset.title,
+                            Modifier.padding(top = 4.dp),
+                            color = if (chosen) colors.primary else colors.onSurface,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
