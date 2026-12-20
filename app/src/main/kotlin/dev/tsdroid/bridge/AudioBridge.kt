@@ -155,6 +155,19 @@ class AudioBridge(
     @Volatile
     private var duckedByFocus = false
 
+    @Volatile
+    private var avoidMediaFocusSteal = true
+
+    fun setAvoidMediaFocusSteal(avoid: Boolean) {
+        if (avoidMediaFocusSteal == avoid) return
+        avoidMediaFocusSteal = avoid
+        if (avoid) {
+            abandonAudioFocus()
+        } else if (_isCapturing.value) {
+            requestAudioFocus()
+        }
+    }
+
     private var playbackJob: Job? = null
 
     /**
@@ -761,6 +774,10 @@ class AudioBridge(
      * voice stream with no coordination.
      */
     private fun requestAudioFocus() {
+        if (avoidMediaFocusSteal) {
+            abandonAudioFocus()
+            return
+        }
         if (audioFocusRequest != null) return
         val manager = audioManager
         if (manager == null) {
@@ -793,7 +810,7 @@ class AudioBridge(
                 }
             }
         }
-        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(focusAttributes)
             .setOnAudioFocusChangeListener(listener)
             .build()
