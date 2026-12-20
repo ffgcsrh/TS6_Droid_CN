@@ -56,6 +56,7 @@ import dev.tsdroid.data.SettingsStore
 import dev.tsdroid.han.R
 import dev.tsdroid.ui.component.AppCard
 import dev.tsdroid.ui.component.ChatPatternPicker
+import dev.tsdroid.ui.component.ThemePresetPicker
 import dev.tsdroid.ui.component.GlassDialog
 import dev.tsdroid.ui.icon.AppIcons
 import dev.tsdroid.ui.theme.LocalAppearance
@@ -286,57 +287,35 @@ R.string.app_theme -> {
         }
     }
 
-    // 专属主题卡片：海屿拼图
-    AppCard(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFFFF9E4F), Color(0xFF1A4674))))
-                        .border(1.dp, Color(0xFFFFD8B8).copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-                )
-                Column {
-                    Text("海屿拼图 · 专属主题", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("深海夜蓝 · 落日暖橘 · 液态玻璃", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            FilledTonalButton(
-                onClick = {
-                    if (prefs.themePreset == 1) {
-                        update(prefs.copy(themePreset = 0))
-                    } else {
-                        update(
-                            prefs.copy(
-                                themePreset = 1,
-                                uiStyle = 0,
-                                liquid = true,
-                                gradient = true,
-                                uiOpacity = 76,
-                                cardBorder = true,
-                                sessionAccentFill = true,
-                                radius = 24,
-                                dynamicColor = false,
-                                seedFromWallpaper = false,
-                                customAccentHex = "",
-                            )
-                        )
-                    }
-                }
-            ) {
-                Text(if (prefs.themePreset == 1) "已启用" else "一键应用")
-            }
-        }
-    }
+   // 专属主题卡片网格（与聊天背景保持统一）
+AppCard(Modifier.fillMaxWidth()) {
+ThemePresetPicker(
+selectedId = prefs.themePreset,
+onSelect = { preset ->
+when (preset.id) {
+1 -> update(
+prefs.copy(
+themePreset = 1,
+uiStyle = 0,
+liquid = true,
+gradient = true,
+uiOpacity = 76,
+cardBorder = true,
+sessionAccentFill = true,
+radius = 24,
+dynamicColor = false,
+seedFromWallpaper = false,
+customAccentHex = "",
+chatPattern = preset.chatPattern ?: prefs.chatPattern,
+chatWallpaperPath = "",
+)
+)
+else -> update(prefs.copy(themePreset = 0))
+}
+}
+)
+}
+   
 
     // 顶部：无文字极简实时预览图
     ThemeMiniPreview(
@@ -402,38 +381,7 @@ R.string.app_theme -> {
     // 卡片 2：配色方案（三色球 + 彩虹选色 + 风格/标准）
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(stringResource(R.string.theme_accent), style = MaterialTheme.typography.titleMedium)
-                FilterChip(
-                    selected = prefs.themePreset == 1,
-                    onClick = {
-                        if (prefs.themePreset == 1) {
-                            update(prefs.copy(themePreset = 0))
-                        } else {
-                            update(
-                                prefs.copy(
-                                    themePreset = 1,
-                                    uiStyle = 0,
-                                    liquid = true,
-                                    gradient = true,
-                                    uiOpacity = 76,
-                                    cardBorder = true,
-                                    sessionAccentFill = true,
-                                    radius = 24,
-                                    dynamicColor = false,
-                                    seedFromWallpaper = false,
-                                    customAccentHex = "",
-                                )
-                            )
-                        }
-                    },
-                    label = { Text("海屿拼图") }
-                )
-            }
+           Text(stringResource(R.string.theme_accent), style = MaterialTheme.typography.titleMedium)
             val names = listOf(
                 stringResource(R.string.theme_blue),
                 stringResource(R.string.theme_violet),
