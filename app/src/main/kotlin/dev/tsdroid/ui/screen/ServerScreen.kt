@@ -108,7 +108,6 @@ import dev.tsdroid.ui.component.UserPanelSheet
 import dev.tsdroid.ui.component.WhisperListSheet
 import dev.tsdroid.ui.component.WhisperTextSheet
 import dev.tsdroid.ui.component.parseSpacer
-import dev.tsdroid.ui.component.triggerPokeAlert
 import dev.tsdroid.ui.icon.AppIcons
 import dev.tsdroid.ui.theme.LocalAppearance
 import dev.tsdroid.viewmodel.ChatMessage
@@ -227,8 +226,8 @@ viewModel.changeAvatar(Uri.fromFile(croppedFile), targetUid)
     val awayStatus by viewModel.awayStatus.collectAsStateWithLifecycle()
     val awayMessage by viewModel.awayMessage.collectAsStateWithLifecycle()
     var awaySheetOpen by remember { mutableStateOf(false) }
-    // Target user (clientId to nickname) for the outgoing poke dialog.
-    var pokeTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    // Target user (peerKey to nickname) for the outgoing poke dialog.
+    var pokeTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
 
 
     val context = LocalContext.current
@@ -688,7 +687,7 @@ viewModel.changeAvatar(Uri.fromFile(croppedFile), targetUid)
             val target = panelUser
             userPanelUserId = null
             if (target != null) {
-                pokeTarget = target.id to target.nickname
+                pokeTarget = PrivateConversations.keyFor(target.uid, target.id) to target.nickname
             }
         },
         onDismiss = { userPanelUserId = null },
@@ -723,14 +722,16 @@ viewModel.changeAvatar(Uri.fromFile(croppedFile), targetUid)
     }
 
     // Outgoing poke input dialog.
-    pokeTarget?.let { (targetId, targetName) ->
+    pokeTarget?.let { (targetPeerKey, targetName) ->
         SendPokeDialog(
             targetNickname = targetName,
             onConfirm = { message ->
-                if (viewModel.sendPoke(targetId, message)) {
+                if (!viewModel.sendPoke(targetPeerKey, message) &&
+                    connectionState == ConnectionState.CONNECTED
+                ) {
                     Toast.makeText(
                         context,
-                        context.getString(R.string.poke_sent_toast, targetName),
+                        R.string.whisper_target_offline,
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -739,22 +740,9 @@ viewModel.changeAvatar(Uri.fromFile(croppedFile), targetUid)
         )
     }
 
-    // Play a short vibration + tone only when a fresh poke arrives while ServerScreen is open
-    // (avoiding a duplicate buzz for older pokes already alerted via background notification).
-    val latestPoke = pendingPokes.lastOrNull()
-    var lastAlertedPokeId by remember { mutableStateOf(latestPoke?.id) }
-    LaunchedEffect(latestPoke?.id) {
-        val incoming = latestPoke ?: return@LaunchedEffect
-        if (incoming.id != lastAlertedPokeId) {
-            lastAlertedPokeId = incoming.id
-            if (System.currentTimeMillis() - incoming.timestamp < 3_000L) {
-                triggerPokeAlert(context)
-            }
-        }
-    }
-
-    // Incoming poke alert queue. Deferred while another modal glass overlay occupies the single
-    // GlassOverlayHost slot so two overlays never fight over the host.
+    // Incoming poke alert queue. Deferred while another modal overlay occupies the single
+    // GlassOverlayHost slot (including FileManagerDialog's nested GlassDialogs) or while a
+    // full-screen image preview Dialog is up.
     val hasOtherGlassOverlay = showServerInfo ||
         choosePattern ||
         pickingPeer ||
@@ -764,7 +752,9 @@ viewModel.changeAvatar(Uri.fromFile(croppedFile), targetUid)
         channelPasswordTarget != null ||
         panelUser != null ||
         awaySheetOpen ||
-        pokeTarget != null
+        pokeTarget != null ||
+        fileManagerOpen ||
+        previewImageBitmap != null
 
     val currentPoke = pendingPokes.firstOrNull()
     if (currentPoke != null && !hasOtherGlassOverlay) {
@@ -786,7 +776,7 @@ viewModel.changeAvatar(Uri.fromFile(croppedFile), targetUid)
             onPokeBack = {
                 viewModel.dismissCurrentPoke()
                 if (pokerUser != null) {
-                    pokeTarget = pokerUser.id to pokerUser.nickname
+                    pokeTarget = PrivateConversations.keyFor(pokerUser.uid, pokerUser.id) to pokerUser.nickname
                 }
             },
             onPrivateMessage = {
