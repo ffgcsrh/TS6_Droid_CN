@@ -320,7 +320,6 @@ R.string.app_theme -> {
     // 主入口卡片：主题方案
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(bottom = if (isBespoke) 12.dp else 4.dp)) {
-            Text("主题方案", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
             ThemePresetPicker(
                 selectedId = prefs.themePreset,
                 onSelect = { preset ->
@@ -559,7 +558,7 @@ R.string.app_theme -> {
                         )
                     }
                 }
-            }}
+            }
             }
         }
     }
