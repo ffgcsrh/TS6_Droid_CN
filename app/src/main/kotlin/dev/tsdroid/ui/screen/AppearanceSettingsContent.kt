@@ -154,6 +154,8 @@ internal fun ColumnScope.AppearanceSettingsContent(
         cardBorder = prefs.cardBorder,
         sessionAccentFill = prefs.sessionAccentFill,
         isSeaPuzzle = isBespoke,
+            uiStyle = prefs.style,
+            m3OutlinedCards = prefs.m3OutlinedCards,
         modifier = Modifier.align(Alignment.CenterHorizontally)
     )
 
@@ -244,15 +246,13 @@ internal fun ColumnScope.AppearanceSettingsContent(
             }
         }
     } else {
-        AppCard(Modifier.fillMaxWidth()) {
-            UiStylePicker(
-                prefs = prefs,
-                onSelect = { nextStyle -> update(prefs.copy(style = nextStyle, uiStyle = if (nextStyle == UiStyle.MATERIAL3) 1 else 0)) },
-            )
-        }
+    
         AppCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.theme_mode), style = MaterialTheme.typography.titleMedium)
+                Text("界面风格", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(UiStyle.ORIGINAL to "原版", UiStyle.MATERIAL3 to "Material 3", UiStyle.NEUMORPHISM to "新拟态").forEach { (st, label) -> FilterChip(selected = prefs.style == st, onClick = { update(prefs.copy(style = st, uiStyle = if (st == UiStyle.MATERIAL3) 1 else 0)) }, label = { Text(label) }, modifier = Modifier.weight(1f)) } }
+                                val styleHint = when (prefs.style) { UiStyle.ORIGINAL -> "液态玻璃悬浮底栏、通透高光与柔和渐变背景"; UiStyle.MATERIAL3 -> "Material 3 贴边底栏、悬浮按钮与清晰层级"; UiStyle.NEUMORPHISM -> "柔和立体浮雕卡片与拟物阴影深度" }; Text(styleHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                      Text(stringResource(R.string.theme_mode), style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val modes = listOf(stringResource(R.string.theme_system), stringResource(R.string.theme_light), stringResource(R.string.theme_dark), "纯黑")
                     modes.forEachIndexed { i, label ->
@@ -409,10 +409,10 @@ internal fun ColumnScope.AppearanceSettingsContent(
                     }
                     Slider(value = draftUiOpacity, onValueChange = { draftUiOpacity = it }, onValueChangeFinished = { update(prefs.copy(uiOpacity = draftUiOpacity.roundToInt())) }, valueRange = 0f..100f)
                 }
-                SettingsSwitchRow("卡片高光描边", prefs.cardBorder) { update(prefs.copy(cardBorder = it)) }
-                SettingsSwitchRow("会话卡片强调色填充", prefs.sessionAccentFill) { update(prefs.copy(sessionAccentFill = it)) }
+                if (prefs.style != UiStyle.NEUMORPHISM) { SettingsSwitchRow("会话卡片强调色填充", prefs.sessionAccentFill) { update(prefs.copy(sessionAccentFill = it)) } }
                 when (prefs.style) {
                     UiStyle.ORIGINAL -> {
+                SettingsSwitchRow("卡片高光描边", prefs.cardBorder) { update(prefs.copy(cardBorder = it)) }
                         SettingsSwitchRow(stringResource(R.string.theme_gradient), prefs.gradient) { update(prefs.copy(gradient = it)) }
                         SettingsSwitchRow(stringResource(R.string.theme_water), prefs.liquid) { update(prefs.copy(liquid = it)) }
                     }
