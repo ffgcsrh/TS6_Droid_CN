@@ -51,6 +51,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.tsdroid.data.UiStyle
 import dev.tsdroid.han.R
 import dev.tsdroid.ui.icon.AppIcons
 import dev.tsdroid.ui.theme.LocalNightMode
@@ -72,6 +73,8 @@ internal fun ThemeMiniPreview(
     cardBorder: Boolean,
     sessionAccentFill: Boolean,
     isSeaPuzzle: Boolean = false,
+    uiStyle: UiStyle = UiStyle.ORIGINAL,
+    m3OutlinedCards: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val cardCorner = RoundedCornerShape((radiusDp * 0.62f).coerceIn(8f, 18f).dp)
@@ -84,8 +87,10 @@ internal fun ThemeMiniPreview(
     val sessionBg = if (sessionAccentFill) colors.primaryContainer.copy(alpha = alpha) else cardBg
     val sessionInk = if (sessionAccentFill) colors.onPrimaryContainer else colors.onSurface
     val cardStroke = when {
+        isSeaPuzzle && cardBorder -> Modifier.border(0.9.dp, Brush.linearGradient(listOf(Color(0xFFFFB478).copy(alpha = 0.75f), Color(0xFF7CC7D6).copy(alpha = 0.55f))), cardCorner)
+        uiStyle == UiStyle.MATERIAL3 -> if (m3OutlinedCards) Modifier.border(0.9.dp, colors.outlineVariant, cardCorner) else Modifier
+        uiStyle == UiStyle.NEUMORPHISM -> Modifier.border(0.8.dp, Color.White.copy(alpha = 0.22f), cardCorner)
         !cardBorder -> Modifier
-        isSeaPuzzle -> Modifier.border(0.9.dp, Brush.linearGradient(listOf(Color(0xFFFFB478).copy(alpha = 0.75f), Color(0xFF7CC7D6).copy(alpha = 0.55f))), cardCorner)
         else -> Modifier.border(0.8.dp, if (useLiquid) Color.White.copy(alpha = 0.35f) else colors.outlineVariant.copy(alpha = 0.65f), cardCorner)
     }
     val wallBitmap by produceState<Bitmap?>(initialValue = null, wallpaperPath) {
@@ -172,6 +177,13 @@ internal fun ThemeMiniPreview(
                 Box(Modifier.size(width = 24.dp, height = 14.dp).clip(CircleShape).background(colors.secondaryContainer))
             }
             Spacer(Modifier.weight(1f))
+        if (uiStyle == UiStyle.MATERIAL3) {
+            Box(Modifier.align(Alignment.End).padding(bottom = 6.dp).size(18.dp).clip(RoundedCornerShape(6.dp)).background(colors.primaryContainer))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(cardBg).padding(horizontal = 12.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Box(Modifier.size(width = 28.dp, height = 12.dp).clip(CircleShape).background(colors.secondaryContainer))
+                Box(Modifier.size(width = 20.dp, height = 12.dp).clip(CircleShape).background(colors.onSurface.copy(alpha = 0.14f)))
+            }
+        } else {
             Row(
                 Modifier
                     .align(Alignment.CenterHorizontally)
