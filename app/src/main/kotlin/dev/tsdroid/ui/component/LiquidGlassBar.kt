@@ -95,7 +95,7 @@ fun AppPanel(
     val prefs = LocalAppearance.current
     val night = LocalNightMode.current
     val glass = prefs.uiStyle == 0 && prefs.liquid
-    val alpha = (prefs.uiOpacity / 100f).coerceIn(0.35f, 1f)
+    val alpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
     val panelColor = if (glass) {
         colors.surfaceContainer.copy(alpha = alpha)
     } else {
@@ -115,7 +115,7 @@ fun AppPanel(
         )
         else -> Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.55f), shape)
     }
-    val highlightModifier = if (glass) {
+    val highlightModifier = if (glass && alpha > 0.02f) {
         Modifier.background(
             Brush.verticalGradient(
                 listOf(
@@ -286,7 +286,7 @@ fun LiquidTabs(
             val strain = if (glass && !reduce) (lag * .38f).coerceIn(-.20f, .20f) else 0f
             DockLens(if (rtl) count - 1 - x else x, lift, strain)
         }
-      val navAlpha = (prefs.uiOpacity / 100f).coerceIn(0.45f, 1f)
+      val navAlpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
         Box(Modifier.matchParentSize().shadow(if (glass) 6.dp else 1.dp, CircleShape)
             .background(colors.surfaceContainer.copy(alpha = navAlpha), CircleShape)
             .then(when {
