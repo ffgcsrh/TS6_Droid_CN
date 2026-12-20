@@ -44,6 +44,8 @@ import dev.tsdroid.ui.icon.AppIcons
 import dev.tsdroid.ui.theme.LocalAppearance
 import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalNightMode
+import dev.tsdroid.ui.theme.exclusiveThemeOrNull
+import dev.tsdroid.ui.theme.exclusiveThemes
 import dev.tsdroid.ui.theme.LocalUiStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -119,44 +121,29 @@ internal fun ChatWallpaper(pattern: ChatPattern, modifier: Modifier = Modifier, 
         }
         return
     }
-    if (!sample && prefs.themePreset == 1) {
-        val oceanIcons = ChatPattern.OCEAN.wallpaper.icons.map { rememberVectorPainter(it) }
-        val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Modifier.blur((prefs.wallpaperBlur.coerceAtLeast(6)).dp)
+    val exclusive = if (!sample) exclusiveThemeOrNull(prefs.themePreset) else null
+    if (exclusive != null) {
+        val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && prefs.wallpaperBlur > 0) {
+            Modifier.blur(prefs.wallpaperBlur.dp)
         } else Modifier
-        val dimBase = (prefs.wallpaperDim.coerceIn(20, 80)) / 100f
-        val scrimColors = if (dark) {
-            listOf(Color(0xFF2E1A10).copy(alpha = (dimBase + 0.14f).coerceAtMost(0.86f)), Color(0xFF0A1D33).copy(alpha = (dimBase + 0.24f).coerceAtMost(0.90f)))
-        } else {
-            listOf(Color(0xFFFFEFE0).copy(alpha = (dimBase + 0.26f).coerceAtMost(0.88f)), Color(0xFFEAF4F8).copy(alpha = (dimBase + 0.30f).coerceAtMost(0.90f)))
-        }
-        val fatutuInk = ColorFilter.tint((if (dark) Color(0xFFFFD9B3) else Color(0xFF1F5F7A)).copy(alpha = 0.11f))
+        val dimBase = (prefs.wallpaperDim.coerceIn(0, 80)) / 100f
+        val tint = if (dark) exclusive.dimTintDark else exclusive.dimTintLight
         Box(modifier.background(base)) {
             Image(
-                painter = painterResource(R.drawable.theme_fatutu_bg),
+                painter = painterResource(exclusive.bgRes),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().then(blurModifier),
             )
             Box(
-                Modifier.fillMaxSize().background(Brush.verticalGradient(scrimColors)).drawBehind {
-                    val pitch = 52.dp.toPx()
-                    for (row in 0..(size.height / pitch).toInt() + 1) {
-                        for (col in 0..(size.width / pitch).toInt() + 1) {
-                            val seed = row * 37 + col * 17
-                            val icon = oceanIcons[(row * 3 + col * 5 + row / 2) % oceanIcons.size]
-                            val side = pitch * (.40f + (seed % 11) * .015f)
-                            val x = (col + (row % 2) * .5f) * pitch
-                            val y = (row + .22f + seed % 5 * .04f) * pitch
-                            withTransform({
-                                translate(x - side / 2, y - side / 2)
-                                rotate((seed * 13 % 67 - 33).toFloat(), Offset(side / 2, side / 2))
-                            }) {
-                                with(icon) { draw(Size(side, side), colorFilter = fatutuInk) }
-                            }
-                        }
-                    }
-                }
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        listOf(
+                            tint.copy(alpha = (dimBase + 0.08f).coerceAtMost(0.82f)),
+                            tint.copy(alpha = (dimBase + 0.18f).coerceAtMost(0.88f)),
+                        )
+                    )
+                )
             )
         }
         return
@@ -245,17 +232,18 @@ internal val themePresetItems = listOf(
         chatPattern = null,
         previewDrawableRes = null,
     ),
+) + exclusiveThemes.map { spec ->
     ThemePresetItem(
-        id = 1,
-        title = "图图石子",
-        subtitle = "贝壳海屿",
-        gradientDark = listOf(Color(0xFF5A2C12), Color(0xFF0E2A47)),
-        gradientLight = listOf(Color(0xFFFFD8B8), Color(0xFFCBEBF5)),
-        accentDot = Color(0xFFFF9E4F),
+        id = spec.id,
+        title = spec.title,
+        subtitle = spec.subtitle,
+        gradientDark = listOf(spec.dimTintDark, spec.navPillDark.first()),
+        gradientLight = listOf(spec.dimTintLight, spec.navPillLight.last().copy(alpha = 0.35f)),
+        accentDot = spec.accentDot,
         chatPattern = ChatPattern.OCEAN,
-        previewDrawableRes = R.drawable.theme_fatutu_bg,
-    ),
-)
+        previewDrawableRes = spec.bgRes,
+    )
+}
 
 @Composable
 internal fun ThemePresetPicker(
