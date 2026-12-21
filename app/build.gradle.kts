@@ -14,8 +14,8 @@ android {
         applicationId = "com.yuaxi.ts6droid.cn.skin"
         minSdk = 29
         targetSdk = 35
-        versionCode = 24
-        versionName = "2.2.4-Han-test.3"
+        versionCode = 25
+        versionName = "2.2.4-Han-test.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
@@ -45,6 +45,15 @@ android {
         val storePass = credential("SIGNING_STORE_PASSWORD", "storePassword")
         val keyAliasName = credential("SIGNING_KEY_ALIAS", "keyAlias")
         val keyPass = credential("SIGNING_KEY_PASSWORD", "keyPassword")
+        val fixedDebugKeystore = file("debug-test.keystore")
+        if (fixedDebugKeystore.exists()) {
+            named("debug") {
+                storeFile = fixedDebugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         if (keystoreFile.exists() && storePass != null && keyAliasName != null && keyPass != null) {
             create("release") {
                 storeFile = keystoreFile
