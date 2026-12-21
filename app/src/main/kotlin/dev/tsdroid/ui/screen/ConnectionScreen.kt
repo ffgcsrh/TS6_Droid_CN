@@ -25,6 +25,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -316,8 +317,18 @@ fun ConnectionScreen(
                             }
                         }),
                         actions = {
-                            if (selectedTab == 0 && !isM3) {
-                                if (uiStyle == UiStyle.NEUMORPHISM) {
+                            val prefsTop = LocalAppearance.current
+                            val isExTop = exclusiveThemeOrNull(prefsTop.themePreset) != null
+                            if (selectedTab == 0 && (!isM3 || isExTop)) {
+                                if (isExTop) {
+                                    ExclusiveStyledFab(
+                                        preset = prefsTop.themePreset,
+                                        onClick = { showBottomSheet = true },
+                                        contentDescription = stringResource(R.string.add_server),
+                                        size = 42.dp,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                    )
+                                } else if (uiStyle == UiStyle.NEUMORPHISM) {
                                     AppIconButton(
                                         onClick = { showBottomSheet = true },
                                         modifier = Modifier.padding(end = 6.dp),
@@ -353,17 +364,9 @@ fun ConnectionScreen(
                 }
             },
             floatingActionButton = {
-                if (isM3 && selectedTab == 0 && section == null && !overlayOpen) {
-                    val prefsNow = LocalAppearance.current
-                    val isEx = exclusiveThemeOrNull(prefsNow.themePreset) != null
-                if (isEx) {
-                    ExclusiveStyledFab(
-                        preset = prefsNow.themePreset,
-                        onClick = { showBottomSheet = true },
-                        contentDescription = stringResource(R.string.add_server),
-                        modifier = if (prefsNow.themeShowChibi) Modifier.padding(bottom = 52.dp) else Modifier,
-                    )
-                } else {
+                val prefsNow = LocalAppearance.current
+                val isEx = exclusiveThemeOrNull(prefsNow.themePreset) != null
+                if (isM3 && !isEx && selectedTab == 0 && section == null && !overlayOpen) {
                     FloatingActionButton(
                         onClick = { showBottomSheet = true },
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -371,7 +374,6 @@ fun ConnectionScreen(
                     ) {
                         Icon(AppIcons.Add, contentDescription = stringResource(R.string.add_server))
                     }
-                }            
                 }
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -389,17 +391,47 @@ fun ConnectionScreen(
                 beyondViewportPageCount = 1,
             ) { page ->
                 if (page == 0) {
+                    val prefsHome = LocalAppearance.current
+                    val isExHome = exclusiveThemeOrNull(prefsHome.themePreset) != null
                     val cardSpacing = if (uiStyle == UiStyle.NEUMORPHISM) 14.dp else 10.dp
-                    Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(cardSpacing),
-                    ) {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val showcaseHeight = if (!sessionRunning && bookmarks.isEmpty()) {
+                            (maxHeight - 168.dp).coerceAtLeast(240.dp)
+                        } else {
+                            (maxHeight * 0.48f).coerceIn(240.dp, 400.dp)
+                        }
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(cardSpacing),
+                        ) {
+                            if (isExHome) {
+                                Spacer(Modifier.height(showcaseHeight))
+                            }
                         if (sessionRunning) {
                             ActiveSessionCard(onConnected, onChat)
                         }
                         if (bookmarks.isEmpty()) {
-                            AppCard(modifier = Modifier.fillMaxWidth()) {
+                                if (isExHome) {
+                                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            ServerEmblem("TS6", modifier = Modifier.size(38.dp))
+                                            Text(
+                                                stringResource(R.string.no_connection),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            AppPrimaryButton(onClick = { showBottomSheet = true }) {
+                                                Text(stringResource(R.string.add_server))
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    AppCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth().padding(22.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -407,10 +439,11 @@ fun ConnectionScreen(
                                     Text(stringResource(R.string.no_connection), style = MaterialTheme.typography.bodyMedium)
                                     AppPrimaryButton(onClick = { showBottomSheet = true }) {
                                         Text(stringResource(R.string.add_server))
+                                            }
+                                        }
                                     }
                                 }
-                            }
-                        } else {
+                            } else {
                             Text(stringResource(R.string.my_bookmarks), Modifier.padding(start = 6.dp, top = 4.dp),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -470,7 +503,8 @@ fun ConnectionScreen(
                         if (isM3) {
                             Spacer(Modifier.height(78.dp))
                         } else {
-                            Spacer(Modifier.height(86.dp).navigationBarsPadding())
+                                Spacer(Modifier.height(if (isExHome) (if (prefsHome.themeShowChibi) 62.dp else 18.dp) else 86.dp).navigationBarsPadding())
+                            }
                         }
                     }
                 } else {
