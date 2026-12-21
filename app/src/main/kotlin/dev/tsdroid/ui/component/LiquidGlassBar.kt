@@ -81,7 +81,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import dev.tsdroid.ui.theme.ExclusiveChibiPeek
+import dev.tsdroid.ui.theme.exclusiveBorder
+import dev.tsdroid.ui.theme.exclusiveControlShape
 import dev.tsdroid.ui.theme.exclusiveCardShape
 import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import dev.tsdroid.data.UiStyle
@@ -170,10 +173,10 @@ fun AppPanel(
         }
         UiStyle.MATERIAL3 -> {
             val containerColor = when (role) {
-                PanelRole.Card -> (if (prefs.m3OutlinedCards) colors.surface else colors.surfaceContainerLow).copy(alpha = alpha)
-                PanelRole.Dialog -> colors.surfaceContainerHigh.copy(alpha = alpha)
-                PanelRole.Sheet -> colors.surfaceContainerLow.copy(alpha = alpha)
-                PanelRole.Menu -> colors.surfaceContainer.copy(alpha = alpha)
+                PanelRole.Card -> (if (exclusive != null) colors.surfaceContainerLow else if (prefs.m3OutlinedCards) colors.surface else colors.surfaceContainerLow).copy(alpha = alpha)
+                PanelRole.Dialog -> colors.surfaceContainerHigh.copy(alpha = if (exclusive != null) (alpha + 0.08f).coerceAtMost(0.96f) else alpha)
+                PanelRole.Sheet -> colors.surfaceContainerLow.copy(alpha = if (exclusive != null) (alpha + 0.08f).coerceAtMost(0.96f) else alpha)
+                PanelRole.Menu -> colors.surfaceContainer.copy(alpha = if (exclusive != null) (alpha + 0.08f).coerceAtMost(0.96f) else alpha)
                 PanelRole.FullScreen -> colors.surface
             }
             val m3Elevation = when (role) {
@@ -183,16 +186,29 @@ fun AppPanel(
                 PanelRole.Menu -> 3.dp
                 PanelRole.FullScreen -> 0.dp
             }
-            val borderMod = if (
-                (role == PanelRole.Card && prefs.m3OutlinedCards) ||
-                role == PanelRole.Menu
-            ) {
-                Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), shape)
+            val borderMod = when {
+                exclusive != null && prefs.cardBorder && role != PanelRole.FullScreen ->
+                    Modifier.exclusiveBorder(prefs.themePreset, night, shape, width = 1.dp)
+                (role == PanelRole.Card && prefs.m3OutlinedCards) || role == PanelRole.Menu ->
+                    Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), shape)
+                else -> Modifier
+            }
+            val highlightMod = if (exclusive != null && role != PanelRole.FullScreen && borderColors != null && alpha > 0.02f) {
+                Modifier.background(
+                    Brush.verticalGradient(
+                        listOf(
+                            borderColors.first().copy(alpha = if (night) 0.12f else 0.22f),
+                            Color.Transparent,
+                        )
+                    ),
+                    shape,
+                )
             } else Modifier
             modifier
                 .then(if (m3Elevation > 0.dp && alpha > 0.65f) Modifier.shadow(m3Elevation, shape) else Modifier)
                 .clip(shape)
                 .background(containerColor, shape)
+                .then(highlightMod)
                 .then(borderMod)
         }
         UiStyle.NEUMORPHISM -> {
@@ -308,8 +324,11 @@ private fun M3BottomNavBar(
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalAppearance.current
+    val night = LocalNightMode.current
+    val exclusive = exclusiveThemeOrNull(prefs.themePreset)
     val alpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
-    NavigationBar(
+    if (exclusive == null) {
+        NavigationBar(
         modifier = modifier,
         containerColor = colors.surfaceContainer.copy(alpha = alpha),
         tonalElevation = 0.dp,
@@ -344,6 +363,117 @@ private fun M3BottomNavBar(
                     unselectedTextColor = colors.onSurfaceVariant,
                 ),
             )
+        }
+        }
+    } else {
+        val borderCols = if (night) exclusive.borderColorsDark else exclusive.borderColorsLight
+        val pillCols = if (night) exclusive.navPillDark else exclusive.navPillLight
+        val indicatorShape = exclusiveControlShape(prefs.themePreset, CircleShape)
+        Box(modifier = modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.surfaceContainer.copy(alpha = (alpha + 0.08f).coerceAtMost(0.95f)))
+                    .navigationBarsPadding(),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.2.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                borderCols.map { it.copy(alpha = if (night) 0.72f else 0.85f) }
+                            )
+                        )
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items.forEachIndexed { index, item ->
+                        val active = index == selectedIndex
+                        val tint = if (active) Color(0xFFFFFBF4) else colors.onSurfaceVariant
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(indicatorShape)
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Tab
+                                    selected = active
+                                }
+                                .clickable { onSelect(index) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(68.dp)
+                                    .height(34.dp)
+                                    .clip(indicatorShape)
+                                    .then(
+                                        if (active) {
+                                            Modifier
+                                                .background(Brush.horizontalGradient(pillCols), indicatorShape)
+                                                .border(
+                                                    1.dp,
+                                                    Brush.horizontalGradient(borderCols.map { it.copy(alpha = if (night) 0.72f else 0.85f) }),
+                                                    indicatorShape,
+                                                )
+                                        } else {
+                                            Modifier
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (prefs.themeUdimoNav) {
+                                    Image(
+                                        painter = painterResource(exclusive.udimoRes),
+                                        contentDescription = item.label,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .graphicsLayer {
+                                                scaleX = if (active) 1.18f else 1.05f
+                                                scaleY = if (active) 1.18f else 1.05f
+                                                alpha = if (active) 1f else 0.72f
+                                            },
+                                    )
+                                } else {
+                                    Icon(item.icon, contentDescription = item.label, tint = tint)
+                                }
+                                if (item.unread > 0) {
+                                    Badge(Modifier.align(Alignment.TopEnd).offset(2.dp, (-2).dp)) {
+                                        Text(if (item.unread > 99) "99+" else item.unread.toString())
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = item.label,
+                                color = if (active) colors.onSurface else colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+            if (prefs.themeShowChibi) {
+                ExclusiveChibiPeek(
+                    preset = prefs.themePreset,
+                    showChibi = true,
+                    animate = prefs.themeMotion && !prefs.reducedMotion,
+                    size = 78.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = (-10).dp, y = (-66).dp).zIndex(2f),
+                )
+            }
         }
     }
 }
@@ -413,7 +543,13 @@ private fun M3SegmentedTabs(
     pager: PagerState? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val reduced = LocalAppearance.current.reducedMotion
+    val prefs = LocalAppearance.current
+    val night = LocalNightMode.current
+    val exclusive = exclusiveThemeOrNull(prefs.themePreset)
+    val borderCols = exclusive?.let { if (night) it.borderColorsDark else it.borderColorsLight }
+    val pillCols = exclusive?.let { if (night) it.navPillDark else it.navPillLight }
+    val tabShape = exclusiveControlShape(prefs.themePreset, CircleShape)
+    val reduced = prefs.reducedMotion
     val count = items.size
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val visible = selectedIndex in items.indices
@@ -425,9 +561,15 @@ private fun M3SegmentedTabs(
 
     BoxWithConstraints(
         modifier
-            .clip(CircleShape)
-            .background(colors.surfaceContainerHigh, CircleShape)
-            .border(1.dp, colors.outlineVariant.copy(alpha = 0.7f), CircleShape),
+            .clip(tabShape)
+            .background(colors.surfaceContainerHigh, tabShape)
+            .then(
+                if (exclusive != null) {
+                    Modifier.exclusiveBorder(prefs.themePreset, night, tabShape, width = 1.dp)
+                } else {
+                    Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.7f), tabShape)
+                }
+            ),
     ) {
         val slot = (maxWidth - 8.dp).coerceAtLeast(0.dp) / count
         if (visible) {
@@ -441,18 +583,30 @@ private fun M3SegmentedTabs(
                         val phys = if (rtl) count - 1 - x else x
                         translationX = phys * size.width
                     }
-                    .background(colors.secondaryContainer, CircleShape),
+                    .then(
+                        if (exclusive != null && pillCols != null && borderCols != null) {
+                            Modifier
+                                .background(Brush.horizontalGradient(pillCols), tabShape)
+                                .border(
+                                    1.dp,
+                                    Brush.horizontalGradient(borderCols.map { it.copy(alpha = if (night) 0.72f else 0.85f) }),
+                                    tabShape,
+                                )
+                        } else {
+                            Modifier.background(colors.secondaryContainer, tabShape)
+                        }
+                    ),
             )
         }
         Row(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
             items.forEachIndexed { index, item ->
                 val active = index == selectedIndex
-                val tint = if (active) colors.onSecondaryContainer else colors.onSurfaceVariant
+                val tint = if (active) (if (exclusive != null) Color(0xFFFFFBF4) else colors.onSecondaryContainer) else colors.onSurfaceVariant
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(CircleShape)
+                        .clip(tabShape)
                         .semantics(mergeDescendants = true) {
                             role = Role.Tab
                             selected = active
@@ -462,7 +616,22 @@ private fun M3SegmentedTabs(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Box {
-                        Icon(item.icon, null, Modifier.size(20.dp), tint)
+                        if (exclusive != null && prefs.themeUdimoNav) {
+                            Image(
+                                painter = painterResource(exclusive.udimoRes),
+                                contentDescription = item.label,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .graphicsLayer {
+                                        scaleX = if (active) 1.22f else 1.08f
+                                        scaleY = if (active) 1.22f else 1.08f
+                                        alpha = if (active) 1f else 0.72f
+                                    },
+                            )
+                        } else {
+                            Icon(item.icon, null, Modifier.size(20.dp), tint)
+                        }
                         if (item.unread > 0) {
                             Badge(Modifier.align(Alignment.TopEnd).offset(10.dp, (-3).dp)) {
                                 Text(if (item.unread > 99) "99+" else item.unread.toString())
@@ -617,20 +786,20 @@ fun LiquidGlassNavBar(
     ) {
         val barWidth = minOf(itemWidth * items.size, maxWidth)
         Box(contentAlignment = Alignment.BottomCenter) {
-            if (exclusive != null && prefs.themeShowChibi) {
-                ExclusiveChibiPeek(
-                    preset = prefs.themePreset,
-                    showChibi = true,
-                    animate = prefs.themeMotion && !prefs.reducedMotion,
-                    size = 46.dp,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = (-34).dp),
-                )
-            }
             LiquidTabs(
                 items, selectedIndex, onSelect,
                 Modifier.width(barWidth).height(barHeight),
                 pager = pager,
             )
+            if (exclusive != null && prefs.themeShowChibi) {
+                ExclusiveChibiPeek(
+                    preset = prefs.themePreset,
+                    showChibi = true,
+                    animate = prefs.themeMotion && !prefs.reducedMotion,
+                    size = 70.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-58).dp).zIndex(2f),
+                )
+            }
         }
     }
 }
@@ -832,7 +1001,7 @@ fun LiquidTabs(
                                     painter = painterResource(exclusive.udimoRes),
                                     contentDescription = item.label,
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(if (inside) 25.dp else 21.dp).graphicsLayer { alpha = if (inside) 1f else 0.68f },
+                                    modifier = Modifier.size(if (inside) 34.dp else 30.dp).graphicsLayer { scaleX = 1.16f; scaleY = 1.16f; alpha = if (inside) 1f else 0.68f },
                                 )
                             } else {
                                 Icon(item.icon, null, Modifier.size(21.dp), tint)
