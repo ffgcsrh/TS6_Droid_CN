@@ -26,12 +26,19 @@
 
 ## 实机界面预览
 
-> 📸 *以下为早期版本参考图，最新版 `2.2.4-Han-test.5` 专属主题全套实机截图正在更新替换中。*
+### 专属角色主题效果
 
-| 外观与专属主题入口 | 自由外观与材质微调 | 设置主页与悬浮底栏 |
-| :---: | :---: | :---: |
-| <a href="img/long-theme-entry.jpg"><img src="img/long-theme-entry.jpg" width="240" alt="外观与专属主题入口" /></a> | <a href="img/long-appearance-full.jpg"><img src="img/long-appearance-full.jpg" width="240" alt="自由外观与材质微调" /></a> | <a href="img/long-settings-dock.jpg"><img src="img/long-settings-dock.jpg" width="240" alt="设置主页与悬浮底栏" /></a> |
-| 顶部测试版本、主题网格、1:1 实时预览 | 风格切换、三色球、壁纸/涂鸦、透明度与描边 | 外观设置与底栏视觉效果 |
+| 图图石子 · 故梦罅隙间 | 图图石子 · 曲线的居所 | 37 · 线与数（全八边形） | 独立「专属主题设置」 |
+| :---: | :---: | :---: | :---: |
+| ![故梦罅隙间主页](img/preview-dream-home.jpg) | ![曲线的居所频道列表](img/preview-batllo-channel.jpg) | ![37线与数聊天室](img/preview-37-chat.jpg) | ![专属主题设置展开态](img/preview-exclusive-settings.jpg) |
+| 主页立绘、前景小人与尤提姆底栏 | 巴特略高迪拱顶频道列表与底栏 | 45° 切角八边形顶栏、气泡与输入框 | 悬浮窗造型、壁纸清晰度与专属开关 |
+
+### 主题入口与自由定制
+
+| 4 套专属主题网格与实时预览 | 自由定制 · 手风琴收纳主页 | 三套界面风格与 MD3E 取色 | 聊天背景涂鸦与材质透明度 |
+| :---: | :---: | :---: | :---: |
+| ![专属主题方案网格](img/preview-theme-grid.jpg) | ![自由定制手风琴主页](img/preview-custom-accordion.jpg) | ![三套风格与配色取色](img/preview-custom-style.jpg) | ![壁纸涂鸦与透明度设置](img/preview-custom-material.jpg) |
+| 壳中海激活态与 1:1 实时预览 | 4 组带状态副标题的可折叠收纳 | 原版 / MD3 / 新拟态与色彩标准 | 相册壁纸、6 种聊天涂鸦与透明度 |
 
 ## 核心优化项
 
