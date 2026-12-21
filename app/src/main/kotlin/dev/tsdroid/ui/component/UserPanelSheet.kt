@@ -1,7 +1,9 @@
 package dev.tsdroid.ui.component
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -33,7 +39,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,16 +87,37 @@ fun UserPanelSheet(
 ) {
     if (user == null) return
 
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+
     GlassBottomSheet(onDismissRequest = onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PanelAvatar(user.nickname, avatar)
             Spacer(Modifier.width(12.dp))
-            Text(
-                text = user.nickname,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable {
+                        clipboard.setText(AnnotatedString(user.nickname))
+                        Toast.makeText(context, "已复制昵称", Toast.LENGTH_SHORT).show()
+                    }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = user.nickname,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.Rounded.ContentCopy,
+                    contentDescription = "复制昵称",
+                    modifier = Modifier.size(15.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                )
+            }
             if (isSelf) {
                 if (onChangeAvatar != null) {
                     AppTextButton(onClick = onChangeAvatar, enabled = !avatarBusy && !user.uid.isNullOrBlank()) {
@@ -99,7 +129,19 @@ fun UserPanelSheet(
 
         Spacer(Modifier.height(10.dp))
 
-        UserInfoRow(stringResource(R.string.user_uid), user.uid ?: "")
+        val uid = user.uid ?: ""
+        UserInfoRow(
+            label = stringResource(R.string.user_uid),
+            value = uid,
+            onClick = if (uid.isNotBlank()) {
+                {
+                    clipboard.setText(AnnotatedString(uid))
+                    Toast.makeText(context, "已复制唯一标识符", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                null
+            },
+        )
         UserInfoRow(stringResource(R.string.user_platform), user.platform ?: "")
         UserInfoRow(stringResource(R.string.user_version), user.version ?: "")
         UserInfoRow(stringResource(R.string.user_country), user.country ?: "")
@@ -304,9 +346,25 @@ private fun PanelAvatar(nickname: String, avatar: ImageBitmap?) {
 }
 
 @Composable
-private fun UserInfoRow(label: String, value: String) {
+private fun UserInfoRow(
+    label: String,
+    value: String,
+    onClick: (() -> Unit)? = null,
+) {
     if (value.isBlank()) return
-    Row(modifier = Modifier.fillMaxWidth()) {
+    val rowModifier = if (onClick != null) {
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp)
+    } else {
+        Modifier.fillMaxWidth()
+    }
+    Row(
+        modifier = rowModifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
@@ -318,6 +376,15 @@ private fun UserInfoRow(label: String, value: String) {
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.weight(1f),
         )
+        if (onClick != null) {
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.Rounded.ContentCopy,
+                contentDescription = "复制",
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            )
+        }
     }
 }
 
