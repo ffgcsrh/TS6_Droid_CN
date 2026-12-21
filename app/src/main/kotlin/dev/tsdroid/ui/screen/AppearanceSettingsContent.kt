@@ -163,16 +163,17 @@ internal fun ColumnScope.AppearanceSettingsContent(
                     update(prefs.copy(
                         themePreset = preset.id,
                         themeOverlayStyle = resetOverlay,
-                        style = UiStyle.ORIGINAL,
-                        uiStyle = 0,
-                        liquid = true,
-                        gradient = true,
-                        uiOpacity = 78,
-                        wallpaperDim = 26,
-                        wallpaperBlur = 0,
-                        cardBorder = true,
-                        sessionAccentFill = true,
-                        radius = 22,
+                        style = UiStyle.MATERIAL3,
+                    uiStyle = 1,
+                    liquid = false,
+                    gradient = true,
+                    m3OutlinedCards = true,
+                    uiOpacity = 84,
+                    wallpaperDim = 24,
+                    wallpaperBlur = 0,
+                    cardBorder = true,
+                    sessionAccentFill = true,
+                    radius = 18,
                         dynamicColor = false,
                         seedFromWallpaper = false,
                         customAccentHex = "",
@@ -185,7 +186,7 @@ internal fun ColumnScope.AppearanceSettingsContent(
                 }
             })
             if (activeExclusive != null) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp).fillMaxWidth().clip(dev.tsdroid.ui.theme.exclusiveSmallShape(activeExclusive.id, RoundedCornerShape(14.dp))).background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("${activeExclusive.title} · ${activeExclusive.subtitle}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     Text(activeExclusive.quote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.88f))
                     Text("已全应用接管配色、高清原画壁纸、频道树/聊天气泡造型、悬浮窗与底栏。如需回到原版自由搭配，请切回「自由定制」。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f))
@@ -205,7 +206,7 @@ internal fun ColumnScope.AppearanceSettingsContent(
                             val selected = prefs.themeOverlayStyle == idx
                             Column(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(dev.tsdroid.ui.theme.exclusiveSmallShape(activeExclusive.id, RoundedCornerShape(14.dp)))
                                     .background(if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent)
                                     .clickable { update(prefs.copy(themeOverlayStyle = idx)) }
                                     .padding(horizontal = 8.dp, vertical = 8.dp),
