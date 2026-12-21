@@ -457,9 +457,53 @@ private fun formatFileSize(context: android.content.Context, bytes: Long): Strin
     return context.getString(R.string.file_size_gb, gb)
 }
 
+private val MD_FENCED_CODE = Regex("```[^\\n]*\\n?([\\s\\S]*?)```")
+private val MD_CODE_TAG = Regex("\\[code\\][\\s\\S]*?\\[/code\\]", RegexOption.IGNORE_CASE)
+private val MD_URL = Regex("https?://[^\\s\\]\\[<>]+", RegexOption.IGNORE_CASE)
+private val MD_INLINE_CODE = Regex("`([^`\\n]+)`")
+private val MD_BOLD = Regex("\\*\\*(.+?)\\*\\*")
+private val MD_STRIKE = Regex("~~(.+?)~~")
+
+private fun transformInlineMarkdown(segment: String): String {
+    val urls = mutableListOf<String>()
+    var s = MD_URL.replace(segment) { m ->
+        val placeholder = "\\u0000URL${urls.size}\\u0000"
+        urls.add(m.value)
+        placeholder
+    }
+    s = MD_INLINE_CODE.replace(s) { m -> "[code]${m.groupValues[1]}[/code]" }
+    s = MD_BOLD.replace(s) { m -> "[b]${m.groupValues[1]}[/b]" }
+    s = MD_STRIKE.replace(s) { m -> "[s]${m.groupValues[1]}[/s]" }
+    urls.forEachIndexed { idx, url ->
+        s = s.replace("\\u0000URL${idx}\\u0000", url)
+    }
+    return s
+}
+
+private fun preprocessMarkdown(input: String): String {
+    if (!input.contains('`') && !input.contains("**") && !input.contains("~~")) return input
+    val withFences = MD_FENCED_CODE.replace(input) { m ->
+        val code = m.groupValues[1].trimEnd(13.toChar(), 10.toChar())
+        "[code]$code[/code]"
+    }
+    val out = StringBuilder(withFences.length)
+    var lastEnd = 0
+    for (match in MD_CODE_TAG.findAll(withFences)) {
+        if (match.range.first > lastEnd) {
+            out.append(transformInlineMarkdown(withFences.substring(lastEnd, match.range.first)))
+        }
+        out.append(match.value)
+        lastEnd = match.range.last + 1
+    }
+    if (lastEnd < withFences.length) {
+        out.append(transformInlineMarkdown(withFences.substring(lastEnd)))
+    }
+    return out.toString()
+}
+
 private fun parseMessage(rawText: String, linkColor: Color, codeBackground: Color, showThumbnails: Boolean = false): ParsedMessage {
     val links = ChatLinkParser.parse(rawText)
-    val cleanText = links.text
+    val cleanText = preprocessMarkdown(links.text)
 
     // Convert remaining BBCode to annotated text with clickable links
     val displayText = try {
