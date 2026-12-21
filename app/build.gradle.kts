@@ -14,8 +14,8 @@ android {
         applicationId = "com.yuaxi.ts6droid.cn.skin"
         minSdk = 29
         targetSdk = 35
-        versionCode = 25
-        versionName = "2.2.4-Han-test.4"
+        versionCode = 26
+        versionName = "2.2.4-Han-test.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
