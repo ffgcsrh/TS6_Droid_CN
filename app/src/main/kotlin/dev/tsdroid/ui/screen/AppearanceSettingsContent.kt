@@ -200,7 +200,7 @@ internal fun ColumnScope.AppearanceSettingsContent(
         AppCard(Modifier.fillMaxWidth()) {
             CollapsibleSettingsGroup(AppIcons.Tune, "专属主题设置", "$currentOverlayLabel · $modeLabel · 遮罩 ${draftDim.roundToInt()}%", bespokeExpanded, { bespokeExpanded = !bespokeExpanded }) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("悬浮窗造型（点击切换）", style = MaterialTheme.typography.labelLarge)
+                    Text("悬浮窗造型", style = MaterialTheme.typography.labelLarge)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         activeExclusive.overlayOptions.forEachIndexed { idx, label ->
                             val selected = prefs.themeOverlayStyle == idx
@@ -235,7 +235,7 @@ internal fun ColumnScope.AppearanceSettingsContent(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("壁纸暗度遮罩", style = MaterialTheme.typography.labelLarge); Text("${draftDim.roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                     Slider(value = draftDim, onValueChange = { draftDim = it }, onValueChangeFinished = { update(prefs.copy(wallpaperDim = draftDim.roundToInt())) }, valueRange = 0f..80f)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("壁纸模糊（0 为纯高清原画）", style = MaterialTheme.typography.labelLarge); Text("${draftBlur.roundToInt()} dp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("壁纸模糊", style = MaterialTheme.typography.labelLarge); Text("${draftBlur.roundToInt()} dp", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                         Slider(value = draftBlur, onValueChange = { draftBlur = it }, onValueChangeFinished = { update(prefs.copy(wallpaperBlur = draftBlur.roundToInt())) }, valueRange = 0f..24f)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("界面卡片透明度", style = MaterialTheme.typography.labelLarge); Text("${draftUiOpacity.roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
@@ -243,7 +243,7 @@ internal fun ColumnScope.AppearanceSettingsContent(
                 }
                 SettingsSwitchRow("显示专属小人立绘", prefs.themeShowChibi) { update(prefs.copy(themeShowChibi = it)) }
                 SettingsSwitchRow("尤提姆动物风格底栏", prefs.themeUdimoNav) { update(prefs.copy(themeUdimoNav = it)) }
-                SettingsSwitchRow("专属微动效（呼吸与星盘流转）", prefs.themeMotion) { update(prefs.copy(themeMotion = it)) }
+                SettingsSwitchRow("专属微动效", prefs.themeMotion) { update(prefs.copy(themeMotion = it)) }
                 SettingsSwitchRow("主题描边高光", prefs.cardBorder) { update(prefs.copy(cardBorder = it)) }
                 SettingsSwitchRow("会话卡片强调色填充", prefs.sessionAccentFill) { update(prefs.copy(sessionAccentFill = it)) }
                 Spacer(Modifier.height(4.dp))
