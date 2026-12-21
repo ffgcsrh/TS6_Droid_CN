@@ -13,6 +13,7 @@ import android.media.AudioRecordingConfiguration
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
@@ -156,6 +157,20 @@ class AudioBridge(
     private var duckedByFocus = false
     @Volatile
     private var avoidMediaFocusSteal = true
+    @Volatile
+    private var aecEnabled = true
+    @Volatile
+    private var agcEnabled = false
+
+    fun setAecEnabled(enabled: Boolean) {
+        aecEnabled = enabled
+        mic?.echoCanceler?.enabled = enabled
+    }
+
+    fun setAgcEnabled(enabled: Boolean) {
+        agcEnabled = enabled
+        mic?.autoGainControl?.enabled = enabled
+    }
 
     fun setAvoidMediaFocusSteal(avoid: Boolean) {
         if (avoidMediaFocusSteal == avoid) return
@@ -661,8 +676,15 @@ class AudioBridge(
         }
         val handle = MicHandle(record)
         try {
-            handle.echoCanceler = enableEffect("AEC", record.audioSessionId) {
-                if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(it) else null
+            if (aecEnabled) {
+                handle.echoCanceler = enableEffect("AEC", record.audioSessionId) {
+                    if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(it) else null
+                }
+            }
+            if (agcEnabled) {
+                handle.autoGainControl = enableEffect("AGC", record.audioSessionId) {
+                    if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(it) else null
+                }
             }
             if (noiseSuppressionEnabled) {
                 handle.noiseSuppressor = enableEffect("NS", record.audioSessionId) {
@@ -865,6 +887,7 @@ class AudioBridge(
     private class MicHandle(val record: AudioRecord) {
         var echoCanceler: AudioEffect? = null
         var noiseSuppressor: AudioEffect? = null
+        var autoGainControl: AudioEffect? = null
         private val closed = AtomicBoolean(false)
         private val stopped = AtomicBoolean(false)
 
@@ -879,6 +902,7 @@ class AudioBridge(
             if (!closed.compareAndSet(false, true)) return
             runCatching { echoCanceler?.release() }
             runCatching { noiseSuppressor?.release() }
+            runCatching { autoGainControl?.release() }
             runCatching { record.release() }.onFailure { Log.w(TAG, "AudioRecord.release failed", it) }
         }
     }
