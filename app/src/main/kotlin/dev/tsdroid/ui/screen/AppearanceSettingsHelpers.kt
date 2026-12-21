@@ -55,6 +55,8 @@ import dev.tsdroid.data.UiStyle
 import dev.tsdroid.han.R
 import dev.tsdroid.ui.icon.AppIcons
 import dev.tsdroid.ui.theme.LocalNightMode
+import dev.tsdroid.ui.theme.exclusiveCardShape
+import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import dev.tsdroid.ui.theme.parseHexColorOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -73,11 +75,13 @@ internal fun ThemeMiniPreview(
     cardBorder: Boolean,
     sessionAccentFill: Boolean,
     isSeaPuzzle: Boolean = false,
+    themePreset: Int = if (isSeaPuzzle) 1 else 0,
     uiStyle: UiStyle = UiStyle.ORIGINAL,
     m3OutlinedCards: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val cardCorner = RoundedCornerShape((radiusDp * 0.62f).coerceIn(8f, 18f).dp)
+    val exclusive = exclusiveThemeOrNull(themePreset)
+    val cardCorner = if (exclusive != null) exclusiveCardShape(themePreset, (radiusDp * 0.62f).toInt()) else RoundedCornerShape((radiusDp * 0.62f).coerceIn(8f, 18f).dp)
     val outerShape = RoundedCornerShape(24.dp)
     val colors = MaterialTheme.colorScheme
     val alpha = (uiOpacity / 100f).coerceIn(0f, 1f)
@@ -87,7 +91,7 @@ internal fun ThemeMiniPreview(
     val sessionBg = if (sessionAccentFill) colors.primaryContainer.copy(alpha = alpha) else cardBg
     val sessionInk = if (sessionAccentFill) colors.onPrimaryContainer else colors.onSurface
     val cardStroke = when {
-        isSeaPuzzle && cardBorder -> Modifier.border(0.9.dp, Brush.linearGradient(listOf(Color(0xFFFFB478).copy(alpha = 0.75f), Color(0xFF7CC7D6).copy(alpha = 0.55f))), cardCorner)
+        exclusive != null && cardBorder -> Modifier.border(0.9.dp, Brush.linearGradient(exclusive.borderColorsDark.map { it.copy(alpha = 0.75f) }), cardCorner)
         uiStyle == UiStyle.MATERIAL3 -> if (m3OutlinedCards) Modifier.border(0.9.dp, colors.outlineVariant, cardCorner) else Modifier
         uiStyle == UiStyle.NEUMORPHISM -> Modifier.border(0.8.dp, Color.White.copy(alpha = 0.22f), cardCorner)
         !cardBorder -> Modifier
@@ -128,20 +132,20 @@ internal fun ThemeMiniPreview(
                 Modifier.fillMaxSize().background(Color.Black.copy(alpha = (wallpaperDim / 100f).coerceIn(0f, 0.8f)))
             )
         }
-        if (wallBitmap == null && isSeaPuzzle) {
+        if (wallBitmap == null && exclusive != null) {
             val dark = LocalNightMode.current
             val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && wallpaperBlur > 0) {
                 Modifier.blur((wallpaperBlur * 0.45f).dp)
             } else Modifier
             Image(
-                painter = painterResource(R.drawable.theme_fatutu_bg),
+                painter = painterResource(exclusive.bgRes),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().then(blurMod)
             )
             Box(
                 Modifier.fillMaxSize().background(
-                    (if (dark) Color(0xFF0A1D2B) else Color(0xFFF6EFE6)).copy(alpha = (wallpaperDim / 100f).coerceIn(0f, 0.8f))
+                   (if (dark) exclusive.dimTintDark else exclusive.dimTintLight).copy(alpha = (wallpaperDim / 100f).coerceIn(0f, 0.8f)) 
                 )
             )
         }
