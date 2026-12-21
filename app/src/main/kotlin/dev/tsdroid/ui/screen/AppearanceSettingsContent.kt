@@ -130,9 +130,31 @@ internal fun ColumnScope.AppearanceSettingsContent(
         }
     }
 
+    var pendingNavSlotKey by remember { mutableStateOf("") }
+    val navIconPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val slot = pendingNavSlotKey
+        if (uri != null && slot.isNotBlank()) {
+            scope.launch {
+                val oldPath = prefs.customNavIconPath(slot)
+                val result = withContext(Dispatchers.IO) {
+                    val saved = saveScaledImageAndExtractSeed(context, uri, "nav_icon_${slot}_${System.currentTimeMillis()}.png", extractSeed = false)
+                    if (saved != null && oldPath.isNotBlank() && oldPath != saved.first) runCatching { File(oldPath).delete() }
+                    saved
+                }
+                if (result != null) {
+                    update(prefs.withCustomNavIconPath(slot, result.first))
+                } else {
+                    Toast.makeText(context, "读取图标失败", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        pendingNavSlotKey = ""
+    }
+
     val currentTestVer = remember(context) { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
     if (currentTestVer.isNotBlank()) {
-        Text("当前测试版本：$currentTestVer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
+        val verPrefix = if (dev.tsdroid.ui.theme.exclusiveThemes.isNotEmpty()) "当前测试版本" else "当前版本"
+        Text("$verPrefix：$currentTestVer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 
     val activeExclusive = exclusiveThemeOrNull(prefs.themePreset)
@@ -155,41 +177,43 @@ internal fun ColumnScope.AppearanceSettingsContent(
         modifier = Modifier.align(Alignment.CenterHorizontally)
     )
 
-    AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(bottom = if (isBespoke) 12.dp else 4.dp)) {
-            ThemePresetPicker(selectedId = prefs.themePreset, onSelect = { preset ->
-                if (preset.id in 1..4) {
-                    val resetOverlay = if (prefs.themePreset == preset.id) prefs.themeOverlayStyle else 0
-                    update(prefs.copy(
-                        themePreset = preset.id,
-                        themeOverlayStyle = resetOverlay,
-                        style = UiStyle.MATERIAL3,
-                    uiStyle = 1,
-                    liquid = false,
-                    gradient = true,
-                    m3OutlinedCards = true,
-                    uiOpacity = 84,
-                    wallpaperDim = 24,
-                    wallpaperBlur = 0,
-                    cardBorder = true,
-                    sessionAccentFill = true,
-                    radius = 18,
-                        dynamicColor = false,
-                        seedFromWallpaper = false,
-                        customAccentHex = "",
-                        appWallpaperPath = "",
-                        chatPattern = preset.chatPattern ?: prefs.chatPattern,
-                        chatWallpaperPath = "",
-                    ))
-                } else {
-                    update(prefs.copy(themePreset = 0))
-                }
-            })
-            if (activeExclusive != null) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp).fillMaxWidth().clip(dev.tsdroid.ui.theme.exclusiveSmallShape(activeExclusive.id, RoundedCornerShape(14.dp))).background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${activeExclusive.title} · ${activeExclusive.subtitle}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Text(activeExclusive.quote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.88f))
-                    Text("已全应用接管配色、高清原画壁纸、频道树/聊天气泡造型、悬浮窗与底栏。如需回到原版自由搭配，请切回「自由定制」。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f))
+    if (dev.tsdroid.ui.theme.exclusiveThemes.isNotEmpty()) {
+        AppCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(bottom = if (isBespoke) 12.dp else 4.dp)) {
+                ThemePresetPicker(selectedId = prefs.themePreset, onSelect = { preset ->
+                    if (preset.id in 1..4) {
+                        val resetOverlay = if (prefs.themePreset == preset.id) prefs.themeOverlayStyle else 0
+                        update(prefs.copy(
+                            themePreset = preset.id,
+                            themeOverlayStyle = resetOverlay,
+                            style = UiStyle.MATERIAL3,
+                            uiStyle = 1,
+                            liquid = false,
+                            gradient = true,
+                            m3OutlinedCards = false,
+                            uiOpacity = 84,
+                            wallpaperDim = 24,
+                            wallpaperBlur = 0,
+                            cardBorder = false,
+                            sessionAccentFill = true,
+                            radius = 18,
+                            dynamicColor = false,
+                            seedFromWallpaper = false,
+                            customAccentHex = "",
+                            appWallpaperPath = "",
+                            chatPattern = preset.chatPattern ?: prefs.chatPattern,
+                            chatWallpaperPath = "",
+                        ))
+                    } else {
+                        update(prefs.copy(themePreset = 0))
+                    }
+                })
+                if (activeExclusive != null) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp).fillMaxWidth().clip(dev.tsdroid.ui.theme.exclusiveSmallShape(activeExclusive.id, RoundedCornerShape(14.dp))).background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${activeExclusive.title} · ${activeExclusive.subtitle}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Text(activeExclusive.quote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.88f))
+                        Text("已接管配色、壁纸、界面造型与底栏；此项仅测试版提供，切回「自由定制」即可恢复常规外观。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f))
+                    }
                 }
             }
         }
@@ -240,11 +264,48 @@ internal fun ColumnScope.AppearanceSettingsContent(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("界面卡片透明度", style = MaterialTheme.typography.labelLarge); Text("${draftUiOpacity.roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                     Slider(value = draftUiOpacity, onValueChange = { draftUiOpacity = it }, onValueChangeFinished = { update(prefs.copy(uiOpacity = draftUiOpacity.roundToInt())) }, valueRange = 0f..100f)
+                    if (dev.tsdroid.ui.theme.exclusiveNavIconSlots.isNotEmpty()) {
+                        Text("底栏图标与表情包", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            "支持分别为不同底栏选项从相册导入 PNG / WebP / JPG 表情或贴纸。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        dev.tsdroid.ui.theme.exclusiveNavIconSlots.forEach { slot ->
+                            val savedPath = prefs.customNavIconPath(slot.key)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    if (savedPath.isNotBlank()) "${slot.label}（已自定义）" else "${slot.label}（默认主题图标）",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = {
+                                        pendingNavSlotKey = slot.key
+                                        navIconPicker.launch("image/*")
+                                    }) { Text("选图") }
+                                    if (savedPath.isNotBlank()) {
+                                        TextButton(onClick = {
+                                            runCatching { File(savedPath).delete() }
+                                            update(prefs.withCustomNavIconPath(slot.key, ""))
+                                        }) { Text("恢复") }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 SettingsSwitchRow("显示专属小人立绘", prefs.themeShowChibi) { update(prefs.copy(themeShowChibi = it)) }
-                SettingsSwitchRow("尤提姆动物风格底栏", prefs.themeUdimoNav) { update(prefs.copy(themeUdimoNav = it)) }
+                SettingsSwitchRow("主题风格底栏", prefs.themeUdimoNav, subtitle = "主选项使用内置动物图标，其余选项自动区分图标") { update(prefs.copy(themeUdimoNav = it)) }
+                SettingsSwitchRow("主题细部装饰", prefs.themeDecor, subtitle = "首页顶部与频道卡片顶沿的轻量化装饰元素") { update(prefs.copy(themeDecor = it)) }
+                SettingsSwitchRow("主题彩蛋文案", prefs.themeEasterEggs, subtitle = "开启审核事件后使用贴合主题风格的进出提示") { update(prefs.copy(themeEasterEggs = it)) }
                 SettingsSwitchRow("专属微动效", prefs.themeMotion) { update(prefs.copy(themeMotion = it)) }
-                SettingsSwitchRow("主题描边高光", prefs.cardBorder) { update(prefs.copy(cardBorder = it)) }
+                SettingsSwitchRow("主题描边高光", prefs.cardBorder, subtitle = "默认关闭，打开后为卡片与按钮添加双色描边") { update(prefs.copy(cardBorder = it)) }
                 SettingsSwitchRow("会话卡片强调色填充", prefs.sessionAccentFill) { update(prefs.copy(sessionAccentFill = it)) }
                 Spacer(Modifier.height(4.dp))
             }

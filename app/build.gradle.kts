@@ -14,8 +14,8 @@ android {
         applicationId = "com.yuaxi.ts6droid.cn.skin"
         minSdk = 29
         targetSdk = 35
-        versionCode = 34
-        versionName = "2.2.4-Han-test.13"
+        versionCode = 35
+        versionName = "2.2.4-Han-test.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
@@ -114,6 +114,12 @@ android {
     sourceSets {
         getByName("main") {
             java.srcDirs("src/main/java", "src/main/kotlin")
+        }
+        getByName("debug") {
+            java.srcDirs("src/debug/kotlin")
+        }
+        getByName("release") {
+            java.srcDirs("src/release/kotlin")
         }
     }
 }

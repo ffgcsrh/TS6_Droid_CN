@@ -78,13 +78,19 @@ val wallpaperSeedHex: String = "",
 val wallpaperDim: Int = 32,
 val wallpaperBlur: Int = 0,
 val uiOpacity: Int = 88,
-val cardBorder: Boolean = true,
+val cardBorder: Boolean = false,
 val sessionAccentFill: Boolean = true,
 val themePreset: Int = 0,
 val themeOverlayStyle: Int = 0,
 val themeShowChibi: Boolean = true,
 val themeUdimoNav: Boolean = true,
 val themeMotion: Boolean = true,
+val themeDecor: Boolean = true,
+val themeEasterEggs: Boolean = true,
+val navIconHomePath: String = "",
+val navIconSettingsPath: String = "",
+val navIconGroupPath: String = "",
+val navIconDmPath: String = "",
 val avoidMediaFocusSteal: Boolean = true,
 val aecEnabled: Boolean = true,
 val agcEnabled: Boolean = false,
@@ -98,7 +104,23 @@ val duckOnTalkPercent: Int = 0,
 val compactChannelTree: Boolean = false,
 val usersBeforeChannels: Boolean = true,
 val showAuditEvents: Boolean = false,
-)
+) {
+    fun customNavIconPath(slotKey: String): String = when (slotKey) {
+        "home" -> navIconHomePath
+        "settings" -> navIconSettingsPath
+        "group" -> navIconGroupPath
+        "dm" -> navIconDmPath
+        else -> ""
+    }
+
+    fun withCustomNavIconPath(slotKey: String, path: String): Appearance = when (slotKey) {
+        "home" -> copy(navIconHomePath = path)
+        "settings" -> copy(navIconSettingsPath = path)
+        "group" -> copy(navIconGroupPath = path)
+        "dm" -> copy(navIconDmPath = path)
+        else -> this
+    }
+}
 
 private val styleKey = stringPreferencesKey("theme_style")
 private val modeKey = intPreferencesKey("theme_mode")
@@ -131,6 +153,12 @@ private val themeOverlayStyleKey = intPreferencesKey("theme_overlay_style")
 private val themeShowChibiKey = booleanPreferencesKey("theme_show_chibi")
 private val themeUdimoNavKey = booleanPreferencesKey("theme_udimo_nav")
 private val themeMotionKey = booleanPreferencesKey("theme_motion")
+private val themeDecorKey = booleanPreferencesKey("theme_decor_enabled")
+private val themeEasterEggsKey = booleanPreferencesKey("theme_easter_eggs_enabled")
+private val navIconHomeKey = stringPreferencesKey("nav_icon_home_path")
+private val navIconSettingsKey = stringPreferencesKey("nav_icon_settings_path")
+private val navIconGroupKey = stringPreferencesKey("nav_icon_group_path")
+private val navIconDmKey = stringPreferencesKey("nav_icon_dm_path")
 private val avoidMediaFocusStealKey = booleanPreferencesKey("audio_avoid_media_focus_steal")
 private val aecEnabledKey = booleanPreferencesKey("audio_aec_enabled")
 private val agcEnabledKey = booleanPreferencesKey("audio_agc_enabled")
@@ -172,13 +200,19 @@ class SettingsStore(private val context: Context) {
             wallpaperDim = (p[wallpaperDimKey] ?: 32).coerceIn(0, 80),
             wallpaperBlur = (p[wallpaperBlurKey] ?: 0).coerceIn(0, 24),
             uiOpacity = (p[uiOpacityKey] ?: 88).coerceIn(0, 100),
-            cardBorder = p[cardBorderKey] ?: true,
+            cardBorder = p[cardBorderKey] ?: false,
             sessionAccentFill = p[sessionAccentFillKey] ?: true,
             themePreset = (p[themePresetKey] ?: 0).coerceIn(0, 4),
             themeOverlayStyle = (p[themeOverlayStyleKey] ?: 0).coerceIn(0, 3),
             themeShowChibi = p[themeShowChibiKey] ?: true,
             themeUdimoNav = p[themeUdimoNavKey] ?: true,
             themeMotion = p[themeMotionKey] ?: true,
+            themeDecor = p[themeDecorKey] ?: true,
+            themeEasterEggs = p[themeEasterEggsKey] ?: true,
+            navIconHomePath = p[navIconHomeKey] ?: "",
+            navIconSettingsPath = p[navIconSettingsKey] ?: "",
+            navIconGroupPath = p[navIconGroupKey] ?: "",
+            navIconDmPath = p[navIconDmKey] ?: "",
             avoidMediaFocusSteal = p[avoidMediaFocusStealKey] ?: true,
             aecEnabled = p[aecEnabledKey] ?: true,
             agcEnabled = p[agcEnabledKey] ?: false,
@@ -228,6 +262,12 @@ class SettingsStore(private val context: Context) {
             p[themeShowChibiKey] = value.themeShowChibi
             p[themeUdimoNavKey] = value.themeUdimoNav
             p[themeMotionKey] = value.themeMotion
+            p[themeDecorKey] = value.themeDecor
+            p[themeEasterEggsKey] = value.themeEasterEggs
+            p[navIconHomeKey] = value.navIconHomePath
+            p[navIconSettingsKey] = value.navIconSettingsPath
+            p[navIconGroupKey] = value.navIconGroupPath
+            p[navIconDmKey] = value.navIconDmPath
             p[avoidMediaFocusStealKey] = value.avoidMediaFocusSteal
             p[aecEnabledKey] = value.aecEnabled
             p[agcEnabledKey] = value.agcEnabled

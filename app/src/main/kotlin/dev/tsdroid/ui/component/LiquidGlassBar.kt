@@ -83,6 +83,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.tsdroid.ui.theme.ExclusiveChibiPeek
+import dev.tsdroid.ui.theme.ExclusiveMosaicStrip
+import dev.tsdroid.ui.theme.ExclusiveNavSlotIcon
 import dev.tsdroid.ui.theme.exclusiveBorder
 import dev.tsdroid.ui.theme.exclusiveControlShape
 import dev.tsdroid.ui.theme.exclusiveCardShape
@@ -104,6 +106,7 @@ data class LiquidGlassNavItem(
     val icon: ImageVector,
     val label: String,
     val unread: Int = 0,
+    val slotKey: String = "",
 )
 
 /** Semantic surface role so [AppPanel] & [AppCard] render properly across all 3 UI styles. */
@@ -376,21 +379,25 @@ private fun M3BottomNavBar(
                     .background(colors.surfaceContainer.copy(alpha = (alpha + 0.08f).coerceAtMost(0.95f)))
                     .navigationBarsPadding(),
             ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(1.2.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                borderCols.map { it.copy(alpha = if (night) 0.72f else 0.85f) }
+                if (prefs.themeDecor) {
+                    ExclusiveMosaicStrip(preset = prefs.themePreset, height = 3.dp)
+                } else {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    borderCols.map { it.copy(alpha = if (night) 0.48f else 0.56f) }
+                                )
                             )
-                        )
-                )
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(72.dp)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .height(76.dp)
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -412,17 +419,21 @@ private fun M3BottomNavBar(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(68.dp)
-                                    .height(34.dp)
+                                    .width(78.dp)
+                                    .height(42.dp)
                                     .clip(indicatorShape)
                                     .then(
                                         if (active) {
                                             Modifier
                                                 .background(Brush.horizontalGradient(pillCols), indicatorShape)
-                                                .border(
-                                                    1.dp,
-                                                    Brush.horizontalGradient(borderCols.map { it.copy(alpha = if (night) 0.72f else 0.85f) }),
-                                                    indicatorShape,
+                                                .then(
+                                                    if (prefs.cardBorder) {
+                                                        Modifier.border(
+                                                            1.dp,
+                                                            Brush.horizontalGradient(borderCols.map { it.copy(alpha = if (night) 0.72f else 0.85f) }),
+                                                            indicatorShape,
+                                                        )
+                                                    } else Modifier
                                                 )
                                         } else {
                                             Modifier
@@ -430,29 +441,24 @@ private fun M3BottomNavBar(
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (prefs.themeUdimoNav) {
-                                    Image(
-                                        painter = painterResource(exclusive.udimoRes),
-                                        contentDescription = item.label,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .graphicsLayer {
-                                                scaleX = if (active) 1.18f else 1.05f
-                                                scaleY = if (active) 1.18f else 1.05f
-                                                this.alpha = if (active) 1f else 0.72f
-                                            },
-                                    )
-                                } else {
-                                    Icon(item.icon, contentDescription = item.label, tint = tint)
-                                }
+                                ExclusiveNavSlotIcon(
+                                    preset = prefs.themePreset,
+                                    slotKey = item.slotKey,
+                                    customPath = prefs.customNavIconPath(item.slotKey),
+                                    fallbackUdimoRes = exclusive.udimoRes,
+                                    fallbackIcon = item.icon,
+                                    tint = tint,
+                                    active = active,
+                                    iconSize = 32.dp,
+                                    useUdimo = prefs.themeUdimoNav,
+                                )
                                 if (item.unread > 0) {
                                     Badge(Modifier.align(Alignment.TopEnd).offset(2.dp, (-2).dp)) {
                                         Text(if (item.unread > 99) "99+" else item.unread.toString())
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(3.dp))
                             Text(
                                 text = item.label,
                                 color = if (active) colors.onSurface else colors.onSurfaceVariant,
@@ -587,10 +593,14 @@ private fun M3SegmentedTabs(
                         if (exclusive != null && pillCols != null && borderCols != null) {
                             Modifier
                                 .background(Brush.horizontalGradient(pillCols), tabShape)
-                                .border(
-                                    1.dp,
-                                    Brush.horizontalGradient(borderCols.map { it.copy(alpha = if (night) 0.72f else 0.85f) }),
-                                    tabShape,
+                                .then(
+                                    if (prefs.cardBorder) {
+                                        Modifier.border(
+                                            1.dp,
+                                            Brush.horizontalGradient(borderCols.map { it.copy(alpha = if (night) 0.72f else 0.85f) }),
+                                            tabShape,
+                                        )
+                                    } else Modifier
                                 )
                         } else {
                             Modifier.background(colors.secondaryContainer, tabShape)
@@ -616,18 +626,17 @@ private fun M3SegmentedTabs(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Box {
-                        if (exclusive != null && prefs.themeUdimoNav) {
-                            Image(
-                                painter = painterResource(exclusive.udimoRes),
-                                contentDescription = item.label,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .graphicsLayer {
-                                        scaleX = if (active) 1.22f else 1.08f
-                                        scaleY = if (active) 1.22f else 1.08f
-                                        alpha = if (active) 1f else 0.72f
-                                    },
+                        if (exclusive != null) {
+                            ExclusiveNavSlotIcon(
+                                preset = prefs.themePreset,
+                                slotKey = item.slotKey,
+                                customPath = prefs.customNavIconPath(item.slotKey),
+                                fallbackUdimoRes = exclusive.udimoRes,
+                                fallbackIcon = item.icon,
+                                tint = tint,
+                                active = active,
+                                iconSize = 26.dp,
+                                useUdimo = prefs.themeUdimoNav,
                             )
                         } else {
                             Icon(item.icon, null, Modifier.size(20.dp), tint)
@@ -996,12 +1005,17 @@ fun LiquidTabs(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Box {
-                            if (exclusive != null && prefs.themeUdimoNav) {
-                                Image(
-                                    painter = painterResource(exclusive.udimoRes),
-                                    contentDescription = item.label,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(if (inside) 34.dp else 30.dp).graphicsLayer { scaleX = 1.16f; scaleY = 1.16f; alpha = if (inside) 1f else 0.68f },
+                            if (exclusive != null) {
+                                ExclusiveNavSlotIcon(
+                                    preset = prefs.themePreset,
+                                    slotKey = item.slotKey,
+                                    customPath = prefs.customNavIconPath(item.slotKey),
+                                    fallbackUdimoRes = exclusive.udimoRes,
+                                    fallbackIcon = item.icon,
+                                    tint = tint,
+                                    active = inside,
+                                    iconSize = if (inside) 28.dp else 26.dp,
+                                    useUdimo = prefs.themeUdimoNav,
                                 )
                             } else {
                                 Icon(item.icon, null, Modifier.size(21.dp), tint)

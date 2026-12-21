@@ -389,25 +389,25 @@ fun exclusiveCardShape(preset: Int, fallbackRadiusDp: Int): Shape = when (preset
 
 fun exclusiveControlShape(preset: Int, fallback: Shape = CircleShape): Shape = when (preset) {
     1 -> RoundedCornerShape(14.dp)
-    2 -> RoundedCornerShape(topStart = 14.dp, topEnd = 4.dp, bottomEnd = 14.dp, bottomStart = 4.dp)
-    3 -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+    2 -> RoundedCornerShape(14.dp)
+    3 -> RoundedCornerShape(16.dp)
     4 -> CutCornerShape(8.dp)
     else -> fallback
 }
 
 fun exclusiveSmallShape(preset: Int, fallback: Shape = RoundedCornerShape(10.dp)): Shape = when (preset) {
-    1 -> RoundedCornerShape(10.dp)
-    2 -> RoundedCornerShape(topStart = 10.dp, topEnd = 3.dp, bottomEnd = 10.dp, bottomStart = 3.dp)
-    3 -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
+    1 -> RoundedCornerShape(12.dp)
+    2 -> RoundedCornerShape(12.dp)
+    3 -> RoundedCornerShape(12.dp)
     4 -> CutCornerShape(6.dp)
     else -> fallback
 }
 
 fun exclusiveSheetShape(preset: Int): Shape = when (preset) {
     1 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-    2 -> RoundedCornerShape(topStart = 26.dp, topEnd = 8.dp)
-    3 -> RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
-    4 -> CutCornerShape(topStart = 18.dp, topEnd = 18.dp)
+    2 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    3 -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    4 -> CutCornerShape(topStart = 16.dp, topEnd = 16.dp)
     else -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 }
 
@@ -762,6 +762,7 @@ fun ExclusiveStyledFab(
     val spec = exclusiveThemeOrNull(preset) ?: return
     val dark = LocalNightMode.current
     val shape = if (preset == 4) CutCornerShape(8.dp) else exclusiveControlShape(preset)
+    val prefs = LocalAppearance.current
     val fillColors = if (dark) spec.navPillDark else spec.navPillLight
     val borderColors = if (dark) spec.borderColorsDark else spec.borderColorsLight
     val accent = borderColors.first()
@@ -771,14 +772,17 @@ fun ExclusiveStyledFab(
         onClick = onClick,
         shape = shape,
         color = Color.Transparent,
-        shadowElevation = 3.dp,
+        shadowElevation = if (prefs.cardBorder) 3.dp else 5.dp,
         modifier = modifier.size(buttonSize),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Brush.linearGradient(fillColors), shape)
-                .border(1.5.dp, Brush.linearGradient(borderColors), shape),
+                .then(
+                    if (prefs.cardBorder) Modifier.border(1.5.dp, Brush.linearGradient(borderColors), shape)
+                    else Modifier
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -787,44 +791,18 @@ fun ExclusiveStyledFab(
                 val r = size.minDimension * 0.38f
                 val thin = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 when (preset) {
-                    1 -> { // 壳中海：罗盘刻度微饰
-                        drawCircle(accent.copy(alpha = 0.28f), radius = r * 1.05f, style = thin)
-                        for (i in 0 until 4) {
-                            val rad = (i * 90.0 * PI / 180.0)
-                            drawLine(
-                                color = accent.copy(alpha = 0.55f),
-                                start = Offset(cx + (r * 0.86f * cos(rad)).toFloat(), cy + (r * 0.86f * sin(rad)).toFloat()),
-                                end = Offset(cx + (r * 1.15f * cos(rad)).toFloat(), cy + (r * 1.15f * sin(rad)).toFloat()),
-                                strokeWidth = 1.4.dp.toPx(),
-                                cap = StrokeCap.Round,
-                            )
-                        }
+                    1 -> { // 壳中海：克制罗盘刻度
+                        drawCircle(accent.copy(alpha = 0.24f), radius = r * 1.02f, style = thin)
                     }
-                    2 -> { // 故梦罅隙间：斜角拼图星点微饰
-                        drawCircle(Color.White.copy(alpha = 0.38f), radius = 2.4.dp.toPx(), center = Offset(size.width * 0.22f, size.height * 0.22f))
-                        drawCircle(secondary.copy(alpha = 0.52f), radius = 2.4.dp.toPx(), center = Offset(size.width * 0.78f, size.height * 0.78f))
-                        drawArc(
-                            color = Color.White.copy(alpha = 0.26f),
-                            startAngle = 190f,
-                            sweepAngle = 70f,
-                            useCenter = false,
-                            topLeft = Offset(cx - r, cy - r),
-                            size = Size(r * 2f, r * 2f),
-                            style = thin,
-                        )
+                    2 -> { // 故梦罅隙间：轻盈星点微饰
+                        drawCircle(Color.White.copy(alpha = 0.36f), radius = 2.dp.toPx(), center = Offset(size.width * 0.24f, size.height * 0.24f))
+                        drawCircle(secondary.copy(alpha = 0.45f), radius = 2.dp.toPx(), center = Offset(size.width * 0.76f, size.height * 0.76f))
                     }
-                    3 -> { // 曲线的居所：高迪拱顶弧线与马赛克金点
-                        val arch = Path().apply {
-                            moveTo(size.width * 0.16f, size.height * 0.54f)
-                            quadraticTo(cx, size.height * 0.04f, size.width * 0.84f, size.height * 0.54f)
-                        }
-                        drawPath(arch, color = secondary.copy(alpha = 0.42f), style = thin)
-                        drawCircle(secondary.copy(alpha = 0.55f), radius = 2.dp.toPx(), center = Offset(size.width * 0.22f, size.height * 0.80f))
-                        drawCircle(secondary.copy(alpha = 0.55f), radius = 2.dp.toPx(), center = Offset(size.width * 0.78f, size.height * 0.80f))
+                    3 -> { // 曲线的居所：右上 REC 红点微饰
+                        drawCircle(Color(0xFFFF5252).copy(alpha = 0.92f), radius = 3.dp.toPx(), center = Offset(size.width * 0.79f, size.height * 0.22f))
                     }
-                    4 -> { // 37 · 线与数：八边形内嵌黄金菱晶线框
-                        drawPolygon(cx, cy, r * 1.06f, 4, -90f, secondary.copy(alpha = 0.48f), thin)
-                        drawPolygon(cx, cy, r * 1.02f, 8, -67.5f, accent.copy(alpha = 0.26f), thin)
+                    4 -> { // 37 · 线与数：淡黄金菱晶微饰
+                        drawPolygon(cx, cy, r * 1.02f, 4, -90f, secondary.copy(alpha = 0.34f), thin)
                     }
                 }
             }

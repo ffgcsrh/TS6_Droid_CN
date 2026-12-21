@@ -131,6 +131,7 @@ import dev.tsdroid.ui.theme.LocalNightMode
 import dev.tsdroid.ui.theme.LocalUiStyle
 import dev.tsdroid.ui.theme.exclusiveCardShape
 import dev.tsdroid.ui.theme.exclusiveControlShape
+import dev.tsdroid.ui.theme.ExclusiveHomeDecor
 import dev.tsdroid.ui.theme.ExclusiveStyledFab
 import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
@@ -261,8 +262,8 @@ fun ConnectionScreen(
     val neu = LocalNeuPalette.current
     val isM3 = uiStyle == UiStyle.MATERIAL3
     val navItems = listOf(
-        LiquidGlassNavItem(AppIcons.Home, stringResource(R.string.tab_home)),
-        LiquidGlassNavItem(AppIcons.Settings, stringResource(R.string.tab_settings)),
+        LiquidGlassNavItem(AppIcons.Home, stringResource(R.string.tab_home), slotKey = "home"),
+        LiquidGlassNavItem(AppIcons.Settings, stringResource(R.string.tab_settings), slotKey = "settings"),
     )
     val onSelectNavTab: (Int) -> Unit = { index ->
         selectedTab = index
@@ -407,7 +408,15 @@ fun ConnectionScreen(
                             verticalArrangement = Arrangement.spacedBy(cardSpacing),
                         ) {
                             if (isExHome) {
-                                Spacer(Modifier.height(showcaseHeight))
+                                Box(Modifier.fillMaxWidth().height(showcaseHeight)) {
+                                    if (prefsHome.themeDecor) {
+                                        ExclusiveHomeDecor(
+                                            preset = prefsHome.themePreset,
+                                            animate = prefsHome.themeMotion && !prefsHome.reducedMotion,
+                                            modifier = Modifier.align(Alignment.TopCenter),
+                                        )
+                                    }
+                                }
                             }
                         if (sessionRunning) {
                             ActiveSessionCard(onConnected, onChat)

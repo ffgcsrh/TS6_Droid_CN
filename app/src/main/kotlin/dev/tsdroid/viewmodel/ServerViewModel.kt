@@ -408,6 +408,8 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
 
     private var activeTransferJob: Job? = null
     private var showAuditEventsEnabled = false
+    private var activeThemePreset = 0
+    private var themeEasterEggsEnabled = true
     private var lastAuditChannelId: Long? = null
     private var lastAuditMembers: List<dev.tsdroid.data.ChannelMemberSnapshot> = emptyList()
 
@@ -545,6 +547,8 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
             viewModelScope.launch {
                 settingsStore.appearance.collect { appearance ->
                     showAuditEventsEnabled = appearance.showAuditEvents
+                    activeThemePreset = appearance.themePreset
+                    themeEasterEggsEnabled = appearance.themeEasterEggs
                 }
             }
             viewModelScope.launch {
@@ -570,7 +574,10 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
                         if (events.isNotEmpty()) {
                             val now = System.currentTimeMillis()
                             val newMessages = events.mapIndexed { idx, evt ->
-                                val label = if (evt.joined) "${evt.nickname} 进入了频道" else "${evt.nickname} 离开了频道"
+                                val custom = if (themeEasterEggsEnabled) {
+                                    dev.tsdroid.ui.theme.exclusiveAuditMessage(activeThemePreset, evt.joined, evt.nickname)
+                                } else null
+                                val label = custom ?: if (evt.joined) "${evt.nickname} 进入了频道" else "${evt.nickname} 离开了频道"
                                 ChatMessage(
                                     sender = "系统",
                                     text = label,

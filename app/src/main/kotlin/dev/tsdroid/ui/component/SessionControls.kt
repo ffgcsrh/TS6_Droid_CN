@@ -374,7 +374,8 @@ internal fun SessionDock(
                    .background(bg, dockControlShape)
                         .then(
                             if (isEx && prefs.cardBorder) Modifier.exclusiveBorder(prefs.themePreset, night, dockControlShape, width = 1.dp)
-                            else Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), dockControlShape)
+                            else if (!isEx) Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), dockControlShape)
+                            else Modifier
                         )
                 }
                 else -> Modifier.background(if (whisperCount > 0) gold else scheme.surfaceContainer, dockControlShape)
@@ -424,8 +425,8 @@ internal fun SessionDock(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppSegmentedTabs(
                 items = listOf(
-                    LiquidGlassNavItem(AppIcons.GroupChat, stringResource(R.string.group_chat), channelUnread),
-                    LiquidGlassNavItem(AppIcons.Sms, stringResource(R.string.tab_private), privateUnread),
+                    LiquidGlassNavItem(AppIcons.GroupChat, stringResource(R.string.group_chat), channelUnread, slotKey = "group"),
+                    LiquidGlassNavItem(AppIcons.Sms, stringResource(R.string.tab_private), privateUnread, slotKey = "dm"),
                 ),
                 pager = pager,
                 selectedIndex = selectedTab,

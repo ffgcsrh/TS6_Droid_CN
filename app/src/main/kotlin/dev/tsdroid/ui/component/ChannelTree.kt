@@ -332,6 +332,9 @@ fun ChannelTree(
                     ) {
                         val ch = block.channel
                         if (ch != null) {
+                            if (exclusive != null && prefs.themeDecor) {
+                                dev.tsdroid.ui.theme.ExclusiveMosaicStrip(preset = prefs.themePreset, height = 3.dp)
+                            }
                             ChannelRow(
                                 channel = ch,
                                 userCount = userCountByChannel[ch.id] ?: 0,
@@ -512,6 +515,10 @@ private fun ChannelRow(
                     Modifier.size(if (compact) 12.dp else 14.dp),
                 )
                 Text("($userCount)", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                val rowPrefs = LocalAppearance.current
+                if (exclusiveThemeOrNull(rowPrefs.themePreset) != null && rowPrefs.themeDecor && !compact) {
+                    dev.tsdroid.ui.theme.ExclusiveChannelCardBadge(preset = rowPrefs.themePreset, userCount = userCount)
+                }
             }
             if (current) {
                 Row(
