@@ -14,6 +14,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.File
 import java.io.FileOutputStream
+import androidx.compose.runtime.collectAsState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -132,6 +136,7 @@ fun ServerScreen(
     viewModel: ServerViewModel = viewModel(),
 ) {
     val channels by viewModel.channels.collectAsStateWithLifecycle()
+    val pokeHistory by viewModel.pokeHistory.collectAsState()
     val users by viewModel.users.collectAsStateWithLifecycle()
     // Channels that refused a password-less move (so the prompt can be shown at
     // once next time), and the newest such demand from the server.
@@ -755,19 +760,36 @@ fun ServerScreen(
 
     // Outgoing poke input dialog.
     pokeTarget?.let { (targetPeerKey, targetName) ->
+        var pokeCooldownError by remember(pokeTarget) { mutableStateOf<String?>(null) }
+        val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+        val recentPokeHistory = remember(pokeHistory) {
+            pokeHistory.take(5).map { entry ->
+                val dir = if (entry.isOutgoing) "发给" else "来自"
+                val content = if (entry.message.isBlank()) "（无附言）" else entry.message
+                "[${timeFmt.format(Date(entry.timestamp))}] $dir ${entry.peerName}：$content"
+            }
+        }
         SendPokeDialog(
             targetNickname = targetName,
+            recentHistory = recentPokeHistory,
+            cooldownError = pokeCooldownError,
             onConfirm = { message ->
-                if (!viewModel.sendPoke(targetPeerKey, message) &&
-                    connectionState == ConnectionState.CONNECTED
-                ) {
-                    Toast.makeText(
-                        context,
-                        R.string.whisper_target_offline,
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            },
+        
+        if (viewModel.sendPoke(targetPeerKey, message)) {
+                    pokeCooldownError = null
+                    pokeTarget = null
+                } else {
+                    val remaining = viewModel.pokeCooldownRemainingSec()
+                    if (remaining > 0) {
+                        pokeCooldownError = "发送过于频繁，请 $remaining 秒后再试"
+                    } else if (connectionState == ConnectionState.CONNECTED) {
+                        Toast.makeText(
+                            context,
+                            R.string.whisper_target_offline,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+        }    },
             onDismiss = { pokeTarget = null },
         )
     }
