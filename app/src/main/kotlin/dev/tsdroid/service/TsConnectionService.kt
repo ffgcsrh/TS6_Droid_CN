@@ -206,7 +206,12 @@ class TsConnectionService : LifecycleService(), ViewModelStoreOwner, SavedStateR
     private var startOverlayCollapsed = true
     lateinit var audioBridge: AudioBridge
         private set
-
+    private lateinit var soundCuePlayer: SoundCuePlayer
+    private var lastCueConnected = false
+    private var lastCueChannelUserIds: Set<Int> = emptySet()
+    private var lastCueChannelId: Long? = null
+    private var lastCueMuted: Boolean? = null
+    
     private lateinit var windowManager: WindowManager
     private var overlayView: ComposeView? = null
     private var overlayLayoutParams: WindowManager.LayoutParams? = null
@@ -368,6 +373,7 @@ class TsConnectionService : LifecycleService(), ViewModelStoreOwner, SavedStateR
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         avatarCache = AvatarCache(applicationContext.cacheDir)
         audioBridge = AudioBridge(applicationContext, tsClient)
+        soundCuePlayer = SoundCuePlayer(this)
         audioBridge.initialize()
 
         // Load saved floating window position
@@ -420,7 +426,7 @@ class TsConnectionService : LifecycleService(), ViewModelStoreOwner, SavedStateR
             }
         }.launchIn(serviceScope)
 
-        tsClient.state.onEach { state ->
+        tsClient.state.onEach { state -> val connected = state == dev.tslib.ConnectionState.CONNECTED; if (connected && !lastCueConnected) { soundCuePlayer.play(SoundCue.CONNECTED) } else if (!connected && lastCueConnected) { soundCuePlayer.play(SoundCue.DISCONNECTED); lastCueChannelUserIds = emptySet(); lastCueChannelId = null }; lastCueConnected = connected
             overlayConnected = state == dev.tslib.ConnectionState.CONNECTED
             if (state == dev.tslib.ConnectionState.CONNECTED) {
                 onSessionReady()
@@ -432,7 +438,7 @@ class TsConnectionService : LifecycleService(), ViewModelStoreOwner, SavedStateR
             updateOverlayVisibility()
         }.launchIn(serviceScope)
 
-        tsClient.users.onEach {
+        tsClient.users.onEach { if (tsClient.isConnected) { val myCid = currentChannelId(); if (myCid != null) { val myClientId = tsClient.clientId; val peersInRoom = it.asSequence().filter { u -> u.channelId == myCid && u.clientType.toInt() == 0 && u.id != myClientId }.map { u -> u.id }.toSet(); if (lastCueChannelId != null && lastCueChannelId != myCid) { soundCuePlayer.play(SoundCue.JOIN_CHANNEL) } else if (lastCueChannelId == myCid) { if (peersInRoom.any { id -> id !in lastCueChannelUserIds }) { soundCuePlayer.play(SoundCue.JOIN_CHANNEL) } else if (lastCueChannelUserIds.any { id -> id !in peersInRoom }) { soundCuePlayer.play(SoundCue.LEAVE_CHANNEL) } }; lastCueChannelId = myCid; lastCueChannelUserIds = peersInRoom } };
             avatarCache.sync(it, tsClient, serviceScope)
             updateOverlayChannelName()
             if (tsClient.isConnected && !isRestoringChannel &&
@@ -494,7 +500,7 @@ class TsConnectionService : LifecycleService(), ViewModelStoreOwner, SavedStateR
 
         // The setting can change while a session runs, and it changes what the window does.
         SettingsStore(this).language.onEach { appLanguageTag = it }.launchIn(serviceScope)
-        SettingsStore(this).appearance.onEach { startOverlayCollapsed = it.startCollapsed; audioBridge.setAvoidMediaFocusSteal(it.avoidMediaFocusSteal) }.launchIn(serviceScope)
+        SettingsStore(this).appearance.onEach { startOverlayCollapsed = it.startCollapsed; audioBridge.setAvoidMediaFocusSteal(it.avoidMediaFocusSteal); audioBridge.setAecEnabled(it.aecEnabled); audioBridge.setAgcEnabled(it.agcEnabled); soundCuePlayer.enabled = it.soundCuesEnabled; soundCuePlayer.volumePercent = it.soundCuesVolume; soundCuePlayer.channelEventsEnabled = it.soundCuesChannelEvents; soundCuePlayer.muteToggleEnabled = it.soundCuesMuteToggle }.launchIn(serviceScope); audioBridge.isMuted.onEach { muted -> val prev = lastCueMuted; lastCueMuted = muted; if (prev != null && prev != muted) { soundCuePlayer.play(if (muted) SoundCue.MIC_MUTE else SoundCue.MIC_UNMUTE) } }.launchIn(serviceScope)
         SettingsStore(this).enableFloatingWindow.onEach { enabled ->
             overlayEnabled = enabled
             updateOverlayVisibility()
@@ -1494,7 +1500,7 @@ class TsConnectionService : LifecycleService(), ViewModelStoreOwner, SavedStateR
         // Native disconnect can wait for a server reply. Do not stall the main thread.
         CoroutineScope(Dispatchers.IO).launch {
             runCatching { tsClient.release() }.onFailure { Log.w(TAG, "Client release failed", it) }
-            runCatching { audioBridge.release() }.onFailure { Log.w(TAG, "Audio release failed", it) }
+            runCatching { soundCuePlayer.release() }; runCatching { audioBridge.release() }.onFailure { Log.w(TAG, "Audio release failed", it) }
         }
         super.onDestroy()
     }
