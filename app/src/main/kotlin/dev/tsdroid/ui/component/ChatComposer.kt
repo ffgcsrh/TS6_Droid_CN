@@ -29,6 +29,9 @@ import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalUiStyle
 import dev.tsdroid.ui.theme.LocalAppearance
 import dev.tsdroid.ui.theme.exclusiveCardShape
+import dev.tsdroid.ui.theme.LocalNightMode
+import dev.tsdroid.ui.theme.exclusiveBorder
+import dev.tsdroid.ui.theme.exclusiveControlShape
 import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
 import dev.tsdroid.ui.theme.neuSurface
@@ -153,9 +156,15 @@ internal fun ChatComposer(
             Surface(
                 Modifier
                     .weight(1f)
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), composerShape),
+                    .let { mod ->
+                        if (exclusiveThemeOrNull(prefs.themePreset) != null && prefs.cardBorder) {
+                            mod.exclusiveBorder(prefs.themePreset, LocalNightMode.current, composerShape, width = 1.dp)
+                        } else {
+                            mod.border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), composerShape)
+                        }
+                    },
                 shape = composerShape,
-                color = scheme.surfaceContainerHigh,
+                color = if (exclusiveThemeOrNull(prefs.themePreset) != null) scheme.surfaceContainerHigh.copy(alpha = 0.90f) else scheme.surfaceContainerHigh,
                 contentColor = scheme.onSurface,
                 shadowElevation = 0.dp,
             ) {
@@ -207,6 +216,7 @@ internal fun ChatComposer(
                 onClick = onSend,
                 enabled = canSend,
                 modifier = Modifier.size(48.dp),
+                shape = exclusiveControlShape(prefs.themePreset, CircleShape),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     disabledContainerColor = scheme.primary.copy(alpha = .58f),
                     disabledContentColor = scheme.onPrimary,
