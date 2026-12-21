@@ -268,7 +268,7 @@ fun SettingsPage(
                         ) {
                             Column(modifier = Modifier.padding(vertical = 4.dp)) {
                                 SettingsSectionTitle(stringResource(R.string.section_audio))
-                                SettingsSwitchRow("不抢占媒体音频焦点（PiliPlus 看视频不暂停）", prefs.avoidMediaFocusSteal) {
+                                SettingsSwitchRow("不中断媒体播放", prefs.avoidMediaFocusSteal) {
                                     update(prefs.copy(avoidMediaFocusSteal = it))
                                 }
                                 // 扬声器音量增益（0% = 静音）
@@ -311,7 +311,7 @@ fun SettingsPage(
                                     checked = noiseSuppression,
                                     onCheckedChange = { scope.launch { settingsStore.setNoiseSuppression(it) } },
                                 )
-                                SettingsSwitchRow("回声消除（AEC，外放开麦建议开启）", prefs.aecEnabled) { update(prefs.copy(aecEnabled = it)) }; SettingsSwitchRow("自动增益控制（AGC，自动均衡麦声）", prefs.agcEnabled) { update(prefs.copy(agcEnabled = it)) }; SettingsSectionTitle("提示音与语音反馈"); SettingsSwitchRow("启用提示音（遵循系统静音模式）", prefs.soundCuesEnabled) { update(prefs.copy(soundCuesEnabled = it)) }; if (prefs.soundCuesEnabled) { Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { var cueVol by remember(prefs.soundCuesVolume) { mutableFloatStateOf(prefs.soundCuesVolume.toFloat()) }; Text(text = "提示音音量 : ${cueVol.roundToInt()}%", style = MaterialTheme.typography.bodyLarge); Spacer(Modifier.height(4.dp)); Slider(value = cueVol, onValueChange = { cueVol = it }, onValueChangeFinished = { update(prefs.copy(soundCuesVolume = cueVol.roundToInt().coerceIn(0, 100))) }, valueRange = 0f..100f) }; SettingsSwitchRow("连接 / 断开与进出频道提示音", prefs.soundCuesChannelEvents) { update(prefs.copy(soundCuesChannelEvents = it)) }; SettingsSwitchRow("静音 / 开麦切换提示音", prefs.soundCuesMuteToggle) { update(prefs.copy(soundCuesMuteToggle = it)) } }
+                                SettingsSwitchRow("回声消除", prefs.aecEnabled) { update(prefs.copy(aecEnabled = it)) }; SettingsSwitchRow("自动增益", prefs.agcEnabled) { update(prefs.copy(agcEnabled = it)) }; SettingsSectionTitle("提示音"); SettingsSwitchRow("启用提示音", prefs.soundCuesEnabled) { update(prefs.copy(soundCuesEnabled = it)) }; if (prefs.soundCuesEnabled) { Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { var cueVol by remember(prefs.soundCuesVolume) { mutableFloatStateOf(prefs.soundCuesVolume.toFloat()) }; Text(text = "提示音音量 : ${cueVol.roundToInt()}%", style = MaterialTheme.typography.bodyLarge); Spacer(Modifier.height(4.dp)); Slider(value = cueVol, onValueChange = { cueVol = it }, onValueChangeFinished = { update(prefs.copy(soundCuesVolume = cueVol.roundToInt().coerceIn(0, 100))) }, valueRange = 0f..100f) }; SettingsSwitchRow("进出频道提示音", prefs.soundCuesChannelEvents) { update(prefs.copy(soundCuesChannelEvents = it)) }; SettingsSwitchRow("开关麦提示音", prefs.soundCuesMuteToggle) { update(prefs.copy(soundCuesMuteToggle = it)) } }
                                 
                                 // ── 麦克风模式：按住说话 / 语音激活 / 开放麦克风 ──
                                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
