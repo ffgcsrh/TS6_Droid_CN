@@ -377,10 +377,48 @@ fun exclusiveColorScheme(preset: Int, dark: Boolean, amoled: Boolean): ColorSche
 
 fun exclusiveCardShape(preset: Int, fallbackRadiusDp: Int): Shape = when (preset) {
     1 -> RoundedCornerShape(18.dp)
-    2 -> RoundedCornerShape(topStart = 20.dp, topEnd = 8.dp, bottomEnd = 20.dp, bottomStart = 8.dp)
-    3 -> RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 14.dp, bottomEnd = 14.dp)
+    2 -> RoundedCornerShape(topStart = 22.dp, topEnd = 6.dp, bottomEnd = 22.dp, bottomStart = 6.dp)
+    3 -> RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
     4 -> CutCornerShape(12.dp)
     else -> RoundedCornerShape(fallbackRadiusDp.dp)
+}
+
+fun exclusiveControlShape(preset: Int, fallback: Shape = CircleShape): Shape = when (preset) {
+    1 -> RoundedCornerShape(14.dp)
+    2 -> RoundedCornerShape(topStart = 14.dp, topEnd = 4.dp, bottomEnd = 14.dp, bottomStart = 4.dp)
+    3 -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+    4 -> CutCornerShape(8.dp)
+    else -> fallback
+}
+
+fun exclusiveSmallShape(preset: Int, fallback: Shape = RoundedCornerShape(10.dp)): Shape = when (preset) {
+    1 -> RoundedCornerShape(10.dp)
+    2 -> RoundedCornerShape(topStart = 10.dp, topEnd = 3.dp, bottomEnd = 10.dp, bottomStart = 3.dp)
+    3 -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
+    4 -> CutCornerShape(6.dp)
+    else -> fallback
+}
+
+fun exclusiveSheetShape(preset: Int): Shape = when (preset) {
+    1 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    2 -> RoundedCornerShape(topStart = 26.dp, topEnd = 8.dp)
+    3 -> RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    4 -> CutCornerShape(topStart = 18.dp, topEnd = 18.dp)
+    else -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+}
+
+fun Modifier.exclusiveBorder(
+    preset: Int,
+    dark: Boolean,
+    shape: Shape,
+    enabled: Boolean = true,
+    width: Dp = 1.dp,
+    alpha: Float = if (dark) 0.65f else 0.78f,
+): Modifier {
+    if (!enabled) return this
+    val spec = exclusiveThemeOrNull(preset) ?: return this
+    val cols = if (dark) spec.borderColorsDark else spec.borderColorsLight
+    return this.border(width, Brush.linearGradient(cols.map { it.copy(alpha = alpha) }), shape)
 }
 
 fun exclusiveBubbleShape(preset: Int, isMe: Boolean): Shape = when (preset) {
@@ -448,7 +486,7 @@ fun ExclusiveChibiPeek(
     preset: Int,
     showChibi: Boolean,
     animate: Boolean,
-    size: Dp = 52.dp,
+    size: Dp = 78.dp,
     modifier: Modifier = Modifier,
 ) {
     val spec = exclusiveThemeOrNull(preset) ?: return
@@ -456,8 +494,8 @@ fun ExclusiveChibiPeek(
     val bobOffset = if (animate) {
         val transition = rememberInfiniteTransition(label = "chibiBob")
         val v by transition.animateFloat(
-            initialValue = -2.5f,
-            targetValue = 2.5f,
+            initialValue = -3f,
+            targetValue = 3f,
             animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Reverse),
             label = "chibiY",
         )
