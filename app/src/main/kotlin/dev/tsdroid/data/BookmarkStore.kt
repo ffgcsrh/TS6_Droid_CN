@@ -136,6 +136,7 @@ class BookmarkStore(private val context: Context) {
                     serverName = obj.optionalString("serverName"),
                     iconId = obj.optLong("iconId", 0L),
                     emblem = obj.optionalString("emblem"),
+                    muteOnConnect = obj.optBoolean("muteOnConnect", false),
                 )
             } catch (_: Exception) {
                 // A single malformed entry must not discard the user's other servers.
@@ -211,6 +212,7 @@ class BookmarkStore(private val context: Context) {
                     put("serverName", bookmark.serverName ?: JSONObject.NULL)
                     put("iconId", bookmark.iconId)
                     bookmark.emblem?.let { put("emblem", it) }
+                    if (bookmark.muteOnConnect) put("muteOnConnect", true)
                 },
             )
         }
