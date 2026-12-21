@@ -77,7 +77,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import dev.tsdroid.ui.theme.ExclusiveChibiPeek
+import dev.tsdroid.ui.theme.exclusiveCardShape
+import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import dev.tsdroid.data.UiStyle
 import dev.tsdroid.ui.theme.LocalAppearance
 import dev.tsdroid.ui.theme.LocalNeuPalette
@@ -120,8 +126,9 @@ fun AppPanel(
     val prefs = LocalAppearance.current
     val night = LocalNightMode.current
     val neu = LocalNeuPalette.current
-    val isFatutu = prefs.themePreset == 1
+    val exclusive = exclusiveThemeOrNull(prefs.themePreset)
     val alpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
+    val borderColors = exclusive?.let { if (night) it.borderColorsDark else it.borderColorsLight }
 
     val surfaceModifier = when (style) {
         UiStyle.ORIGINAL -> {
@@ -129,16 +136,7 @@ fun AppPanel(
             val panelColor = if (glass) colors.surfaceContainer.copy(alpha = alpha) else colors.surfaceContainerHigh.copy(alpha = alpha)
             val borderModifier = when {
                 !prefs.cardBorder -> Modifier
-                isFatutu -> Modifier.border(
-                    1.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFFFFB478).copy(alpha = if (night) 0.55f else 0.72f),
-                            Color(0xFF7CC7D6).copy(alpha = if (night) 0.42f else 0.58f),
-                        )
-                    ),
-                    shape,
-                )
+                borderColors != null -> Modifier.border(1.dp, Brush.linearGradient(borderColors.map { it.copy(alpha = if (night) 0.62f else 0.78f) }), shape)
                 glass -> Modifier.border(
                     1.dp,
                     Brush.verticalGradient(
@@ -155,7 +153,7 @@ fun AppPanel(
                 Modifier.background(
                     Brush.verticalGradient(
                         listOf(
-                            if (isFatutu) Color(0xFFFFE5CC).copy(alpha = if (night) 0.10f else 0.30f)
+                            if (borderColors != null) borderColors.first().copy(alpha = if (night) 0.12f else 0.24f)
                             else Color.White.copy(alpha = if (night) 0.08f else 0.26f),
                             Color.Transparent,
                         )
@@ -242,9 +240,12 @@ fun AppCard(
     content: @Composable () -> Unit,
 ) {
     val style = LocalUiStyle.current
-    val resolvedShape = shape ?: when (style) {
+    val prefs = LocalAppearance.current
+    val resolvedShape = shape ?: if (exclusiveThemeOrNull(prefs.themePreset) != null) {
+        exclusiveCardShape(prefs.themePreset, prefs.radius)
+    } else when (style) {
         UiStyle.MATERIAL3 -> RoundedCornerShape(16.dp)
-        else -> RoundedCornerShape(LocalAppearance.current.radius.dp)
+        else -> RoundedCornerShape(prefs.radius.dp)
     }
     val resolvedElevation = if (style == UiStyle.NEUMORPHISM && elevation <= 2.dp) 5.dp else elevation
     AppPanel(modifier, resolvedShape, resolvedElevation, contentPadding, role = role) { ink ->
@@ -604,6 +605,8 @@ fun LiquidGlassNavBar(
     pager: PagerState? = null,
 ) {
     if (items.isEmpty()) return
+    val prefs = LocalAppearance.current
+    val exclusive = exclusiveThemeOrNull(prefs.themePreset)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -612,11 +615,23 @@ fun LiquidGlassNavBar(
             .padding(top = topMargin, bottom = bottomMargin),
         contentAlignment = Alignment.Center,
     ) {
-        LiquidTabs(
-            items, selectedIndex, onSelect,
-            Modifier.width(minOf(itemWidth * items.size, maxWidth)).height(barHeight),
-            pager = pager,
-        )
+        val barWidth = minOf(itemWidth * items.size, maxWidth)
+        Box(contentAlignment = Alignment.BottomCenter) {
+            if (exclusive != null && prefs.themeShowChibi) {
+                ExclusiveChibiPeek(
+                    preset = prefs.themePreset,
+                    showChibi = true,
+                    animate = prefs.themeMotion && !prefs.reducedMotion,
+                    size = 46.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = (-34).dp),
+                )
+            }
+            LiquidTabs(
+                items, selectedIndex, onSelect,
+                Modifier.width(barWidth).height(barHeight),
+                pager = pager,
+            )
+        }
     }
 }
 
@@ -712,8 +727,10 @@ fun LiquidTabs(
     ) {
         val colors = MaterialTheme.colorScheme
         val glass = prefs.liquid
-        val isFatutu = prefs.themePreset == 1
         val night = LocalNightMode.current
+        val exclusive = exclusiveThemeOrNull(prefs.themePreset)
+        val exBorderColors = exclusive?.let { if (night) it.borderColorsDark else it.borderColorsLight }
+        val exPillColors = exclusive?.let { if (night) it.navPillDark else it.navPillLight }
         val slot = (maxWidth - 8.dp).coerceAtLeast(0.dp) / count
         val direction = if (rtl) -1f else 1f
         // Keep animation reads in draw/layer scopes. Both text passes share exactly the same lens.
@@ -735,16 +752,7 @@ fun LiquidTabs(
                 .then(
                     when {
                         !prefs.cardBorder -> Modifier
-                        isFatutu -> Modifier.border(
-                            1.dp,
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(0xFFFFB478).copy(alpha = if (night) 0.55f else 0.72f),
-                                    Color(0xFF7CC7D6).copy(alpha = if (night) 0.42f else 0.58f),
-                                )
-                            ),
-                            CircleShape,
-                        )
+                        exBorderColors != null -> Modifier.border(1.dp, Brush.linearGradient(exBorderColors.map { it.copy(alpha = if (night) 0.62f else 0.78f) }), CircleShape)
                         glass -> Modifier.border(
                             1.dp,
                             Brush.verticalGradient(
@@ -770,7 +778,7 @@ fun LiquidTabs(
                         shape = CircleShape
                         shadowElevation = frame.lift * 7.dp.toPx()
                     }
-                    .then(if (isFatutu) Modifier.background(Brush.horizontalGradient(if (night) listOf(Color(0xFFC85A1E), Color(0xFFFF9E4F)) else listOf(Color(0xFFE07A2F), Color(0xFFFFB478))), CircleShape) else Modifier.background(colors.primaryContainer, CircleShape))
+                    .then(if (exPillColors != null) Modifier.background(Brush.horizontalGradient(exPillColors), CircleShape) else Modifier.background(colors.primaryContainer, CircleShape))
                     .then(
                         if (glass) Modifier.background(
                             Brush.linearGradient(
@@ -799,7 +807,7 @@ fun LiquidTabs(
         // Only the first row participates in hit testing and accessibility.
         repeat(if (visible) 2 else 1) { pass ->
             val inside = pass == 1
-            val tint = if (inside) (if (isFatutu) Color(0xFFFFF8F2) else colors.primary) else colors.onSurfaceVariant
+            val tint = if (inside) (if (exclusive != null) Color(0xFFFFFBF4) else colors.primary) else colors.onSurfaceVariant
             Row(
                 Modifier.fillMaxSize().padding(horizontal = 4.dp)
                     .then(if (inside) Modifier.clearAndSetSemantics {} else Modifier)
@@ -819,7 +827,16 @@ fun LiquidTabs(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Box {
-                            Icon(item.icon, null, Modifier.size(21.dp), tint)
+                            if (exclusive != null && prefs.themeUdimoNav) {
+                                Image(
+                                    painter = painterResource(exclusive.udimoRes),
+                                    contentDescription = item.label,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(if (inside) 25.dp else 21.dp).graphicsLayer { alpha = if (inside) 1f else 0.68f },
+                                )
+                            } else {
+                                Icon(item.icon, null, Modifier.size(21.dp), tint)
+                            }
                             if (item.unread > 0) {
                                 Badge(Modifier.align(Alignment.TopEnd).offset(10.dp, (-3).dp)) {
                                     Text(if (item.unread > 99) "99+" else item.unread.toString())
