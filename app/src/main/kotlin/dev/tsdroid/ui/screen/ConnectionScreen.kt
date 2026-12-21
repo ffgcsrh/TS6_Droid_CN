@@ -127,6 +127,8 @@ import androidx.compose.ui.graphics.Brush
 import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalNightMode
 import dev.tsdroid.ui.theme.LocalUiStyle
+import dev.tsdroid.ui.theme.exclusiveCardShape
+import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
 import dev.tsdroid.ui.theme.neuSurface
 import dev.tsdroid.viewmodel.ConnectionViewModel
@@ -922,21 +924,20 @@ private fun ActiveSessionCard(resume: () -> Unit, chat: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val glass = style == UiStyle.ORIGINAL && prefs.liquid
     val alpha = (prefs.uiOpacity / 100f).coerceIn(0f, 1f)
-    val shape = RoundedCornerShape(prefs.radius.dp)
+    val exclusive = exclusiveThemeOrNull(prefs.themePreset)
+    val shape = if (exclusive != null) exclusiveCardShape(prefs.themePreset, prefs.radius) else RoundedCornerShape(prefs.radius.dp)
     val night = LocalNightMode.current
-    val isFatutu = prefs.themePreset == 1
-    if (prefs.sessionAccentFill && (isFatutu || style != UiStyle.NEUMORPHISM)) {
-        val bgMod = if (isFatutu) Modifier.background(
-            Brush.linearGradient(
-                if (night) listOf(Color(0xFFB8521B).copy(alpha = alpha), Color(0xFF1B495C).copy(alpha = alpha))
-                else listOf(Color(0xFFFFDCC2).copy(alpha = alpha), Color(0xFFCBEBF5).copy(alpha = alpha))
-            ),
+    val exBorderCols = exclusive?.let { if (night) it.borderColorsDark else it.borderColorsLight }
+    val exPillCols = exclusive?.let { if (night) it.navPillDark else it.navPillLight }
+    if (prefs.sessionAccentFill && (exclusive != null || style != UiStyle.NEUMORPHISM)) {
+        val bgMod = if (exPillCols != null) Modifier.background(
+            Brush.linearGradient(exPillCols.map { it.copy(alpha = alpha) }),
             shape,
         ) else Modifier.background(colors.primaryContainer.copy(alpha = alpha), shape)
-        val ink = colors.onPrimaryContainer
+        val ink = if (exclusive != null) Color(0xFFFFFBF4) else colors.onPrimaryContainer
         val borderMod = when {
             !prefs.cardBorder -> Modifier
-            isFatutu -> Modifier.border(1.dp, Brush.linearGradient(listOf(Color(0xFFFFC38A).copy(alpha = 0.65f), Color(0xFF7CC7D6).copy(alpha = 0.45f))), shape)
+            exBorderCols != null -> Modifier.border(1.dp, Brush.linearGradient(exBorderCols.map { it.copy(alpha = 0.72f) }), shape)
             glass -> Modifier.border(
                 1.dp,
                 Brush.verticalGradient(
@@ -969,7 +970,7 @@ private fun ActiveSessionCard(resume: () -> Unit, chat: () -> Unit) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Icon(AppIcons.Channel, null, Modifier.size(18.dp), tint = ink)
-                    val runningLabel = if (isFatutu) "贝壳航标 · ${stringResource(R.string.session_running)}" else stringResource(R.string.session_running)
+                    val runningLabel = if (exclusive != null) "${exclusive.channelMarker} ${exclusive.sessionBadge} · ${stringResource(R.string.session_running)}" else stringResource(R.string.session_running)
                     Text(runningLabel, style = MaterialTheme.typography.labelMedium, color = ink)
                 }
                 Text(info?.name ?: stringResource(R.string.server), fontWeight = FontWeight.Bold,
