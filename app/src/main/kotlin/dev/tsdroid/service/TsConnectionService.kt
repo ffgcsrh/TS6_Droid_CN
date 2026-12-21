@@ -458,7 +458,7 @@ class TsConnectionService : LifecycleService(), ViewModelStoreOwner, SavedStateR
 
         // Subscribe once for the life of the service. Resubscribing on each show would
         // replay messages from before the app went into the background.
-        tsClient.chatEvents.onEach { event ->
+        tsClient.chatEvents.onEach { event -> if ((event.data["sender_id"] as? Number)?.toInt() != tsClient.clientId) { soundCuePlayer.play(SoundCue.MESSAGE_RECEIVED) };
             if (appInForeground || overlayView == null) return@onEach
             overlayChat = overlayChat.receive(
                 event, tsClient.clientId, isOverlayExpanded && overlayList == OverlayView.Chat,
@@ -471,7 +471,7 @@ class TsConnectionService : LifecycleService(), ViewModelStoreOwner, SavedStateR
         // - Play the short in-app alert ONLY when the user is already viewing ServerScreen (or
         //   actively reading the overlay chat tab); otherwise post a system notification so the
         //   two paths are mutually exclusive and never double-buzz when opening a notification.
-        tsClient.pokeEvents.onEach { poke ->
+        tsClient.pokeEvents.onEach { poke -> soundCuePlayer.play(SoundCue.POKE_RECEIVED);
             val readingOverlayChat = !appInForeground &&
                 overlayView != null &&
                 isOverlayExpanded &&
@@ -500,7 +500,7 @@ class TsConnectionService : LifecycleService(), ViewModelStoreOwner, SavedStateR
 
         // The setting can change while a session runs, and it changes what the window does.
         SettingsStore(this).language.onEach { appLanguageTag = it }.launchIn(serviceScope)
-        SettingsStore(this).appearance.onEach { startOverlayCollapsed = it.startCollapsed; audioBridge.setAvoidMediaFocusSteal(it.avoidMediaFocusSteal); audioBridge.setAecEnabled(it.aecEnabled); audioBridge.setAgcEnabled(it.agcEnabled); audioBridge.setDuckOnTalkPercent(it.duckOnTalkPercent); soundCuePlayer.enabled = it.soundCuesEnabled; soundCuePlayer.volumePercent = it.soundCuesVolume; soundCuePlayer.channelEventsEnabled = it.soundCuesChannelEvents; soundCuePlayer.muteToggleEnabled = it.soundCuesMuteToggle }.launchIn(serviceScope); audioBridge.isMuted.onEach { muted -> val prev = lastCueMuted; lastCueMuted = muted; if (prev != null && prev != muted) { soundCuePlayer.play(if (muted) SoundCue.MIC_MUTE else SoundCue.MIC_UNMUTE) } }.launchIn(serviceScope)
+        SettingsStore(this).appearance.onEach { startOverlayCollapsed = it.startCollapsed; audioBridge.setAvoidMediaFocusSteal(it.avoidMediaFocusSteal); audioBridge.setAecEnabled(it.aecEnabled); audioBridge.setAgcEnabled(it.agcEnabled); audioBridge.setDuckOnTalkPercent(it.duckOnTalkPercent); soundCuePlayer.enabled = it.soundCuesEnabled; soundCuePlayer.volumePercent = it.soundCuesVolume; soundCuePlayer.channelEventsEnabled = it.soundCuesChannelEvents; soundCuePlayer.muteToggleEnabled = it.soundCuesMuteToggle; soundCuePlayer.setMessageCuesEnabled(it.soundCueMessageEnabled) }.launchIn(serviceScope); audioBridge.isMuted.onEach { muted -> val prev = lastCueMuted; lastCueMuted = muted; if (prev != null && prev != muted) { soundCuePlayer.play(if (muted) SoundCue.MIC_MUTE else SoundCue.MIC_UNMUTE) } }.launchIn(serviceScope)
         SettingsStore(this).enableFloatingWindow.onEach { enabled ->
             overlayEnabled = enabled
             updateOverlayVisibility()
