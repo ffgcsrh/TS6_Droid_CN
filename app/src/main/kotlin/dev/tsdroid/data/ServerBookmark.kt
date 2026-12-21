@@ -9,4 +9,5 @@ data class ServerBookmark(
     val serverName: String? = null,
     val iconId: Long = 0,
     val emblem: String? = null,
+    val muteOnConnect: Boolean = false,
 )
