@@ -156,6 +156,12 @@ class AudioBridge(
     @Volatile
     private var duckedByFocus = false
     @Volatile
+    private var duckOnTalkPercent: Int = 0
+
+    fun setDuckOnTalkPercent(percent: Int) {
+        duckOnTalkPercent = percent.coerceIn(0, 80)
+    }
+    @Volatile
     private var avoidMediaFocusSteal = true
     @Volatile
     private var aecEnabled = true
@@ -995,7 +1001,7 @@ class AudioBridge(
                 if (hasData && !outputSuspendedByFocus) {
                     // Focus ducking multiplies the user gain — audio stays
                     // faintly audible under another app's short prompt
-                    val gain = gainFactor * (if (duckedByFocus) DUCK_FACTOR else 1f)
+                    val gain = gainFactor * (if (duckedByFocus) DUCK_FACTOR else 1f) * (if (_isLocalVoiceActive.value && duckOnTalkPercent > 0) (1f - duckOnTalkPercent / 100f) else 1f)
                     if (gain != 1.0f) {
                         for (i in mixBuffer.indices) {
                             mixBuffer[i] = softClip(mixBuffer[i] * gain)
