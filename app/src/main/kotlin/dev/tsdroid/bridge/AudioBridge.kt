@@ -313,6 +313,13 @@ class AudioBridge(
     private val _isCapturing = MutableStateFlow(false)
     val isCapturing: StateFlow<Boolean> = _isCapturing.asStateFlow()
 
+    private val callRecorder = CallRecorder(context)
+    val isRecording: StateFlow<Boolean> = callRecorder.isRecording
+    val recordingDurationSec: StateFlow<Long> = callRecorder.durationSec
+
+    fun startRecording(): Boolean = callRecorder.start()
+    fun stopRecording(): String? = callRecorder.stop()
+
     private val _isLocalVoiceActive = MutableStateFlow(false)
     val isLocalVoiceActive: StateFlow<Boolean> = _isLocalVoiceActive.asStateFlow()
 
@@ -585,6 +592,7 @@ class AudioBridge(
                 }
                 val rms = Math.sqrt(energy.toDouble() / read)
                 publishInputLevel(rms)
+                callRecorder.offerLocalFrame(buffer)
 
                 if (isDigitalSilence(buffer, read)) {
                     silentFrames++
@@ -1017,6 +1025,7 @@ class AudioBridge(
                     // pure silence at ~4 wakeups/s instead of 50.
                     playbackWake.poll(250, java.util.concurrent.TimeUnit.MILLISECONDS)
                 }
+                callRecorder.writePlaybackFrame(if (hasData && !outputSuspendedByFocus) mixBuffer else null)
             }
         }
     }
@@ -1113,6 +1122,9 @@ class AudioBridge(
     }
 
     suspend fun release() {
+        if (callRecorder.isRecording.value) {
+            callRecorder.stop()
+        }
         stopCapture()
         playbackScope.cancel()
         runCatching { audioTrack?.stop() }
