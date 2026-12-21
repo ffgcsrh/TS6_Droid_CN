@@ -11,6 +11,9 @@ import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalUiStyle
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
 import dev.tsdroid.ui.theme.neuSurface
+import dev.tsdroid.ui.theme.exclusiveCardShape
+import dev.tsdroid.ui.theme.exclusiveSheetShape
+import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -201,7 +204,7 @@ private fun GlassDialogPanel(
                     scaleX = .94f + .06f * entrance.value
                     scaleY = scaleX
                 },
-            shape = shape,
+            shape = if (exclusiveThemeOrNull(LocalAppearance.current.themePreset) != null) exclusiveCardShape(LocalAppearance.current.themePreset, 28) else shape,
             elevation = 10.dp,
             contentPadding = PaddingValues(0.dp),
             role = PanelRole.Dialog,
@@ -310,7 +313,7 @@ private fun GlassBottomSheetPanel(
                     },
                 ),
             // Only the top corners are rounded: the panel meets the bottom edge of the screen.
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = exclusiveSheetShape(LocalAppearance.current.themePreset),
             elevation = 10.dp,
             contentPadding = PaddingValues(0.dp),
             role = PanelRole.Sheet,
