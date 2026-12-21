@@ -69,6 +69,11 @@ import dev.tsdroid.han.R
 import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalNightMode
 import dev.tsdroid.ui.theme.LocalUiStyle
+import dev.tsdroid.ui.theme.LocalAppearance
+import dev.tsdroid.ui.theme.exclusiveBubbleShape
+import dev.tsdroid.ui.theme.exclusiveThemeOrNull
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
 import dev.tsdroid.ui.theme.neuSurface
 import dev.tsdroid.viewmodel.ChatMessage
@@ -134,22 +139,33 @@ fun MessageBubble(
         UiStyle.MATERIAL3 -> if (isMe) scheme.onPrimaryContainer else scheme.onSurface
         else -> scheme.onSurface
     }
+    val prefs = LocalAppearance.current
+    val exclusive = exclusiveThemeOrNull(prefs.themePreset)
     val bubbleRadius = if (uiStyle == UiStyle.MATERIAL3) 20.dp else 17.dp
-    val shape = RoundedCornerShape(
+    val shape = if (exclusive != null) {
+        exclusiveBubbleShape(prefs.themePreset, isMe)
+    } else RoundedCornerShape(
         topStart = bubbleRadius,
         topEnd = bubbleRadius,
         bottomStart = if (isMe) bubbleRadius else 4.dp,
         bottomEnd = if (isMe) 4.dp else bubbleRadius,
     )
+    val resolvedBubble = if (exclusive != null) {
+        if (isMe) scheme.primaryContainer.copy(alpha = 0.94f) else scheme.surfaceContainer.copy(alpha = 0.92f)
+    } else bubble
+    val resolvedBorder = if (exclusive != null && prefs.cardBorder) {
+        val cols = if (night) exclusive.borderColorsDark else exclusive.borderColorsLight
+        Modifier.border(1.dp, Brush.linearGradient(cols.map { it.copy(alpha = if (isMe) 0.72f else 0.48f) }), shape)
+    } else Modifier
     val bubbleSurfaceMod = when {
         uiStyle == UiStyle.NEUMORPHISM && neu != null -> {
-            Modifier.neuSurface(neu, shape, NeuSurfaceStyle.Raised, elevation = 3.5.dp, containerColor = bubble)
+            Modifier.neuSurface(neu, shape, NeuSurfaceStyle.Raised, elevation = 3.5.dp, containerColor = resolvedBubble)
         }
         uiStyle == UiStyle.MATERIAL3 -> {
-            Modifier.background(bubble, shape)
+            Modifier.background(resolvedBubble, shape).then(resolvedBorder)
         }
         else -> {
-            Modifier.shadow(1.dp, shape).background(bubble, shape)
+            Modifier.shadow(1.dp, shape).background(resolvedBubble, shape).then(resolvedBorder)
         }
     }
     val nameColor = if (message.sender.hashCode() % 2 == 0) scheme.primary
