@@ -1,5 +1,7 @@
 package dev.tsdroid.ui.component
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,6 +64,21 @@ fun SendPokeDialog(
                     isError = tooLong,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("在吗？", "来频道语音", "等我两分钟", "开麦了", "收到").forEach { phrase ->
+                        AppFilterChip(
+                            selected = text == phrase,
+                            onClick = { text = phrase },
+                            label = { Text(phrase) },
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
