@@ -6,6 +6,7 @@ import dev.tsdroid.ui.theme.LocalAppearance
 import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalUiStyle
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
+import dev.tsdroid.ui.theme.exclusiveSmallShape
 import dev.tsdroid.ui.theme.neuSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -115,6 +116,7 @@ fun ChatView(
         itemsIndexed(displayMessages, key = { _, message -> message.timestamp }) { index, message ->
             val date = day(message)
             if (displayMessages.getOrNull(index + 1)?.let { day(it) } != date) {
+                val dateShape = exclusiveSmallShape(LocalAppearance.current.themePreset, CircleShape)
                 val datePillMod = when {
                     uiStyle == UiStyle.NEUMORPHISM && neu != null -> {
                         Modifier
@@ -123,12 +125,12 @@ fun ChatView(
                     }
                     uiStyle == UiStyle.MATERIAL3 -> {
                         Modifier
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f), CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f), dateShape)
                             .padding(horizontal = 12.dp, vertical = 4.dp)
                     }
                     else -> {
                         Modifier
-                            .background(Color(0x990F3147), CircleShape)
+                            .background(Color(0x990F3147), dateShape)
                             .padding(horizontal = 12.dp, vertical = 3.dp)
                     }
                 }
