@@ -757,7 +757,7 @@ fun ExclusiveStyledFab(
     onClick: () -> Unit,
     contentDescription: String,
     modifier: Modifier = Modifier,
-    size: Dp = 42.dp,
+    buttonSize: Dp = 42.dp,
 ) {
     val spec = exclusiveThemeOrNull(preset) ?: return
     val dark = LocalNightMode.current
@@ -772,7 +772,7 @@ fun ExclusiveStyledFab(
         shape = shape,
         color = Color.Transparent,
         shadowElevation = 3.dp,
-        modifier = modifier.size(size),
+        modifier = modifier.size(buttonSize),
     ) {
         Box(
             modifier = Modifier
@@ -832,7 +832,7 @@ fun ExclusiveStyledFab(
                 imageVector = Icons.Filled.Add,
                 contentDescription = contentDescription,
                 tint = Color.White,
-                modifier = Modifier.size(if (size >= 50.dp) 26.dp else 22.dp),
+                modifier = Modifier.size(if (buttonSize >= 50.dp) 26.dp else 22.dp),
             )
         }
     }
