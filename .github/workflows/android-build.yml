@@ -23,6 +23,14 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Verify fixed debug keystore exists
+        run: |
+          if [ ! -s app/debug-test.keystore ]; then
+            echo "::error::app/debug-test.keystore is missing! Test APKs must use the fixed keystore to support overwrite upgrades."
+            exit 1
+          fi
+          keytool -list -v -keystore app/debug-test.keystore -storepass android -alias androiddebugkey | grep -E "Alias name:|Valid from:|SHA256:"
+
       - name: Ensure Gradle wrapper is executable
         run: chmod +x ./gradlew
 
@@ -33,6 +41,21 @@ jobs:
 
       - name: Build Debug APK
         run: ./gradlew --no-daemon assembleDebug -x buildRustLibs
+
+      - name: Verify Debug APK signature matches fixed keystore
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          BT="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          EXPECTED="$(keytool -list -v -keystore app/debug-test.keystore -storepass android -alias androiddebugkey | grep -oP 'SHA256:\s*\K[0-9A-Fa-f:]+' | tr -d ':' | tr 'A-F' 'a-f')"
+          CERTS_OUT="$("$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs "$APK")"
+          echo "$CERTS_OUT"
+          ACTUAL="$(echo "$CERTS_OUT" | grep -oP 'certificate SHA-256 digest:\s*\K[0-9A-Fa-f]+' | head -1 | tr 'A-F' 'a-f')"
+          echo "Expected SHA-256: $EXPECTED"
+          echo "Actual   SHA-256: $ACTUAL"
+          if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error::Debug APK signature mismatch! Overwrite upgrade would break."
+            exit 1
+          fi
 
       - name: Upload Finished APK
         uses: actions/upload-artifact@v4

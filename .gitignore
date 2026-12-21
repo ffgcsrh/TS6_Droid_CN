@@ -25,6 +25,7 @@ app/src/main/jniLibs/*
 
 # Signing
 *.keystore
+!app/debug-test.keystore
 *.jks
 # Local signing credentials (CI passes them as environment variables instead)
 keystore.properties
