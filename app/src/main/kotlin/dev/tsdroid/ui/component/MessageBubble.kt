@@ -102,11 +102,11 @@ fun MessageBubble(
     receivedPreviews: Boolean = false,
     showLinkThumbnails: Boolean = false,
     autoLoadImages: Boolean = false,
-    onDownload: ((FileAttachment) -> StateFlow<DownloadState>)? = null,
+    onDownload: ((FileAttachment) -> StateFlow<DownloadState>)? = null, use24HourTime: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val isMe = message.isMe
-    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val timeFormat = remember(use24HourTime) { SimpleDateFormat(if (use24HourTime) "HH:mm" else "h:mm a", Locale.getDefault()) }
 
     val scheme = MaterialTheme.colorScheme
     val night = LocalNightMode.current
