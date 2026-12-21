@@ -322,6 +322,12 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
     private val _isOutputMuted = MutableStateFlow(false)
     val isOutputMuted: StateFlow<Boolean> = _isOutputMuted.asStateFlow()
 
+    private val _isRecording = MutableStateFlow(false)
+    val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
+
+    private val _recordingDurationSec = MutableStateFlow(0L)
+    val recordingDurationSec: StateFlow<Long> = _recordingDurationSec.asStateFlow()
+
     // Stable placeholder so collectors before bindToService() don't get a
     // brand-new flow instance on every access
     private val _voiceInactiveFlow = MutableStateFlow(false)
@@ -621,6 +627,12 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
             }
             viewModelScope.launch {
                 service.audioBridge.micStatus.collect { _micStatus.value = it }
+            }
+            viewModelScope.launch {
+                service.audioBridge.isRecording.collect { _isRecording.value = it }
+            }
+            viewModelScope.launch {
+                service.audioBridge.recordingDurationSec.collect { _recordingDurationSec.value = it }
             }
 
             // Start event loop (guarded by AtomicBoolean — safe if already running)
@@ -1649,6 +1661,12 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun startCallRecording(): Boolean =
+        TsConnectionService.instance?.audioBridge?.startRecording() == true
+
+    fun stopCallRecording(): String? =
+        TsConnectionService.instance?.audioBridge?.stopRecording()
+
     fun disconnect() {
         saveNow()
         queriedPermChannels.clear()
@@ -1657,6 +1675,8 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
         tsClient?.forgetAway()
         _awayStatus.value = AwayStatus.ONLINE
         audioBridge?.setForcedMuted(false)
+        _isRecording.value = false
+        _recordingDurationSec.value = 0L
         connectionService?.disconnect()
     }
 
