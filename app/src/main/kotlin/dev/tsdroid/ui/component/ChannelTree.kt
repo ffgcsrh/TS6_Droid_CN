@@ -52,7 +52,9 @@ import dev.tsdroid.ui.theme.LocalAppearance
 import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalUiStyle
 import dev.tsdroid.ui.theme.LocalNightMode
+import dev.tsdroid.ui.theme.exclusiveBorder
 import dev.tsdroid.ui.theme.exclusiveCardShape
+import dev.tsdroid.ui.theme.exclusiveControlShape
 import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import androidx.compose.ui.graphics.Brush
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
@@ -237,7 +239,9 @@ fun ChannelTree(
             // - Neumorphism gets continuous soft dual outer shadows around the whole channel card with zero seams.
             val blocks = remember(treeItems) { groupChannelBlocks(treeItems) }
             val colors = MaterialTheme.colorScheme
-            val cardShape = RoundedCornerShape(radius)
+            val night = LocalNightMode.current
+            val exclusive = exclusiveThemeOrNull(prefs.themePreset)
+            val cardShape = if (exclusive != null) exclusiveCardShape(prefs.themePreset, prefs.radius) else RoundedCornerShape(radius)
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(
@@ -254,6 +258,13 @@ fun ChannelTree(
                             Modifier
                                 .neuSurface(neu, cardShape, NeuSurfaceStyle.Raised, elevation = 5.dp)
                                 .clip(cardShape)
+                        }
+                        exclusive != null -> {
+                            val bg = colors.surfaceContainerLow.copy(alpha = (prefs.uiOpacity / 100f).coerceIn(0.68f, 0.96f))
+                            Modifier
+                                .background(bg, cardShape)
+                                .clip(cardShape)
+                                .exclusiveBorder(prefs.themePreset, night, cardShape, enabled = prefs.cardBorder, width = 1.dp)
                         }
                         else -> {
                             val bg = if (prefs.m3OutlinedCards) colors.surface else colors.surfaceContainerLow
@@ -481,6 +492,7 @@ private fun ChannelRow(
             } else {
                 TextButton(
                     onClick = onJoin,
+                    shape = exclusiveControlShape(LocalAppearance.current.themePreset, CircleShape),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = if (style == UiStyle.MATERIAL3) colors.secondaryContainer else colors.primaryContainer,
                         contentColor = if (style == UiStyle.MATERIAL3) colors.onSecondaryContainer else colors.primary,
