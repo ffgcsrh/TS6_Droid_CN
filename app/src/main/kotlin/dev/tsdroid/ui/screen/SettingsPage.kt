@@ -310,12 +310,12 @@ fun SettingsPage(
 
                                 // 麦克风降噪
                                 SettingsSwitchRow(
-                                    label = stringResource(R.string.noise_suppression),
+                                    label = "噪声消除", subtitle = "消除麦克风输入信号中的背景噪音",
                                     checked = noiseSuppression,
                                     onCheckedChange = { scope.launch { settingsStore.setNoiseSuppression(it) } },
                                 )
-                                SettingsSwitchRow("回声消除", prefs.aecEnabled, subtitle = "外放开麦时消除扬声器回声，戴耳机可关闭") { update(prefs.copy(aecEnabled = it)) }
-                                SettingsSwitchRow("自动音量控制", prefs.agcEnabled, subtitle = "自动均衡麦克风输入音量") { update(prefs.copy(agcEnabled = it)) }
+                                SettingsSwitchRow("回声消除", prefs.aecEnabled, subtitle = "调整输入信号以减少周围环境的回声") { update(prefs.copy(aecEnabled = it)) }
+                                SettingsSwitchRow("自动增益控制", prefs.agcEnabled, subtitle = "自动均衡麦克风输入音量") { update(prefs.copy(agcEnabled = it)) }; Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { var duckOnTalkValue by remember(prefs.duckOnTalkPercent) { mutableFloatStateOf(prefs.duckOnTalkPercent.toFloat()) }; val duckOnTalk = ((duckOnTalkValue / 10f).roundToInt() * 10).coerceIn(0, 80); Text(text = "发言时减弱他人音量：${if (duckOnTalk == 0) "关闭" else "${duckOnTalk}%"}", style = MaterialTheme.typography.bodyLarge); Text(text = "在您发言时，降低其他用户的音量", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.height(4.dp)); AppSlider(value = duckOnTalkValue, onValueChange = { duckOnTalkValue = ((it / 10f).roundToInt() * 10).coerceIn(0, 80).toFloat() }, onValueChangeFinished = { val snapped = ((duckOnTalkValue / 10f).roundToInt() * 10).coerceIn(0, 80); scope.launch { settingsStore.setDuckOnTalkPercent(snapped) } }, valueRange = 0f..80f, steps = 7) }
                                 SettingsSectionTitle("声音通知")
                                 SettingsSwitchRow("启用提示音", prefs.soundCuesEnabled, subtitle = "遵循系统静音与免打扰设置") { update(prefs.copy(soundCuesEnabled = it)) }
                                 if (prefs.soundCuesEnabled) {
@@ -362,7 +362,7 @@ fun SettingsPage(
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
                                             }
-                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { AppTextButton(onClick = { SoundCuePlayer(context).play(cue, force = true) }) { Text("聆听") };
                                                 AppTextButton(onClick = {
                                                     pickingCue = cue
                                                     cuePicker.launch(arrayOf("audio/*"))
@@ -371,7 +371,7 @@ fun SettingsPage(
                                                     AppTextButton(onClick = {
                                                         SoundCuePlayer.clearCustomCue(context, cue)
                                                         cueVersion++
-                                                    }) { Text("重置") }
+                                                    }) { Text("恢复") }
                                                 }
                                             }
                                         }
