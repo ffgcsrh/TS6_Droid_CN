@@ -130,6 +130,7 @@ import dev.tsdroid.ui.theme.LocalNightMode
 import dev.tsdroid.ui.theme.LocalUiStyle
 import dev.tsdroid.ui.theme.exclusiveCardShape
 import dev.tsdroid.ui.theme.exclusiveControlShape
+import dev.tsdroid.ui.theme.ExclusiveStyledFab
 import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
 import dev.tsdroid.ui.theme.neuSurface
@@ -355,16 +356,22 @@ fun ConnectionScreen(
                 if (isM3 && selectedTab == 0 && section == null && !overlayOpen) {
                     val prefsNow = LocalAppearance.current
                     val isEx = exclusiveThemeOrNull(prefsNow.themePreset) != null
-                    val fabShape = exclusiveControlShape(prefsNow.themePreset, FloatingActionButtonDefaults.shape)
-                   FloatingActionButton(
-                        shape = fabShape,
-                        modifier = if (isEx && prefsNow.themeShowChibi) Modifier.padding(bottom = 52.dp) else Modifier,
+                if (isEx) {
+                    ExclusiveStyledFab(
+                        preset = prefsNow.themePreset,
+                        onClick = { showBottomSheet = true },
+                        contentDescription = stringResource(R.string.add_server),
+                        modifier = if (prefsNow.themeShowChibi) Modifier.padding(bottom = 52.dp) else Modifier,
+                    )
+                } else {
+                    FloatingActionButton(
                         onClick = { showBottomSheet = true },
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ) {
                         Icon(AppIcons.Add, contentDescription = stringResource(R.string.add_server))
                     }
+                }            
                 }
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
