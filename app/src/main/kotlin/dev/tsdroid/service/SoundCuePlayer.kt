@@ -5,18 +5,21 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.MediaPlayer
+import android.net.Uri
 import android.util.Log
+import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.sin
 
-enum class SoundCue {
-    CONNECTED,
-    DISCONNECTED,
-    JOIN_CHANNEL,
-    LEAVE_CHANNEL,
-    MIC_MUTE,
-    MIC_UNMUTE,
+enum class SoundCue(val displayName: String) {
+    CONNECTED("连接成功"),
+    DISCONNECTED("断开连接"),
+    JOIN_CHANNEL("进入频道"),
+    LEAVE_CHANNEL("离开频道"),
+    MIC_MUTE("静音麦克风"),
+    MIC_UNMUTE("取消静音"),
 }
 
 class SoundCuePlayer(private val context: Context) {
@@ -40,29 +43,41 @@ class SoundCuePlayer(private val context: Context) {
     @Volatile
     private var lastPlayedAt = 0L
 
-    fun play(cue: SoundCue) {
-        if (!enabled) return
+    fun play(cue: SoundCue, force: Boolean = false) {
+        if (!force && !enabled) return
         val vol = (volumePercent.coerceIn(0, 100)) / 100f
-        if (vol <= 0.01f) return
-        when (cue) {
-            SoundCue.CONNECTED, SoundCue.DISCONNECTED,
-            SoundCue.JOIN_CHANNEL, SoundCue.LEAVE_CHANNEL,
-            -> if (!channelEventsEnabled) return
-            SoundCue.MIC_MUTE, SoundCue.MIC_UNMUTE -> if (!muteToggleEnabled) return
+        if (!force && vol <= 0.01f) return
+        if (!force) {
+            when (cue) {
+                SoundCue.CONNECTED, SoundCue.DISCONNECTED,
+                SoundCue.JOIN_CHANNEL, SoundCue.LEAVE_CHANNEL,
+                -> if (!channelEventsEnabled) return
+                SoundCue.MIC_MUTE, SoundCue.MIC_UNMUTE -> if (!muteToggleEnabled) return
+            }
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (audioManager != null && audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
+                return
+            }
+            val now = System.currentTimeMillis()
+            if (now - lastPlayedAt < 180L && cue != SoundCue.MIC_MUTE && cue != SoundCue.MIC_UNMUTE) {
+                return
+            }
+            lastPlayedAt = now
         }
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        if (audioManager != null && audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
-            return
-        }
-        val now = System.currentTimeMillis()
-        if (now - lastPlayedAt < 180L && cue != SoundCue.MIC_MUTE && cue != SoundCue.MIC_UNMUTE) {
-            return
-        }
-        lastPlayedAt = now
+        val playVol = if (force && vol <= 0.05f) 0.7f else vol
 
         executor.execute {
+            val customFile = customFileFor(context, cue)
+            if (customFile.exists() && customFile.length() > 0L) {
+                val played = runCatching {
+                    playCustomFile(customFile, playVol)
+                }.onFailure {
+                    Log.w(TAG, "Custom cue failed for $cue, falling back to synthesized", it)
+                }.getOrDefault(false)
+                if (played) return@execute
+            }
             runCatching {
-                val pcm = synthesize(cue, vol)
+                val pcm = synthesize(cue, playVol)
                 val attrs = AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -87,6 +102,28 @@ class SoundCuePlayer(private val context: Context) {
             }.onFailure {
                 Log.w(TAG, "Failed to play cue=$cue", it)
             }
+        }
+    }
+
+    private fun playCustomFile(file: File, volume: Float): Boolean {
+        val mp = MediaPlayer()
+        return try {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            mp.setDataSource(file.absolutePath)
+            mp.setVolume(volume, volume)
+            mp.prepare()
+            val durationMs = mp.duration.coerceIn(100, 4000).toLong()
+            mp.start()
+            Thread.sleep(durationMs + 80L)
+            true
+        } finally {
+            runCatching { mp.stop() }
+            runCatching { mp.release() }
         }
     }
 
@@ -144,8 +181,31 @@ class SoundCuePlayer(private val context: Context) {
         return out
     }
 
-    private companion object {
-        const val TAG = "SoundCuePlayer"
-        const val SAMPLE_RATE = 24000
+    companion object {
+        private const val TAG = "SoundCuePlayer"
+        private const val SAMPLE_RATE = 24000
+
+        fun customFileFor(context: Context, cue: SoundCue): File {
+            val dir = File(context.filesDir, "sound_cues")
+            if (!dir.exists()) dir.mkdirs()
+            return File(dir, cue.name.lowercase())
+        }
+
+        fun hasCustomCue(context: Context, cue: SoundCue): Boolean {
+            val f = customFileFor(context, cue)
+            return f.exists() && f.length() > 0L
+        }
+
+        fun importCustomCue(context: Context, cue: SoundCue, uri: Uri): Boolean = runCatching {
+            val dest = customFileFor(context, cue)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                dest.outputStream().use { output -> input.copyTo(output) }
+            } ?: return false
+            dest.length() > 0L
+        }.getOrDefault(false)
+
+        fun clearCustomCue(context: Context, cue: SoundCue) {
+            runCatching { customFileFor(context, cue).delete() }
+        }
     }
 }
