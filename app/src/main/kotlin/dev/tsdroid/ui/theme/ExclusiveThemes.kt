@@ -757,10 +757,11 @@ fun ExclusiveStyledFab(
     onClick: () -> Unit,
     contentDescription: String,
     modifier: Modifier = Modifier,
+    size: Dp = 42.dp,
 ) {
     val spec = exclusiveThemeOrNull(preset) ?: return
     val dark = LocalNightMode.current
-    val shape = if (preset == 4) CutCornerShape(10.dp) else exclusiveControlShape(preset)
+    val shape = if (preset == 4) CutCornerShape(8.dp) else exclusiveControlShape(preset)
     val fillColors = if (dark) spec.navPillDark else spec.navPillLight
     val borderColors = if (dark) spec.borderColorsDark else spec.borderColorsLight
     val accent = borderColors.first()
@@ -770,8 +771,8 @@ fun ExclusiveStyledFab(
         onClick = onClick,
         shape = shape,
         color = Color.Transparent,
-        shadowElevation = 6.dp,
-        modifier = modifier.size(58.dp),
+        shadowElevation = 3.dp,
+        modifier = modifier.size(size),
     ) {
         Box(
             modifier = Modifier
@@ -831,7 +832,7 @@ fun ExclusiveStyledFab(
                 imageVector = Icons.Filled.Add,
                 contentDescription = contentDescription,
                 tint = Color.White,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(if (size >= 50.dp) 26.dp else 22.dp),
             )
         }
     }
