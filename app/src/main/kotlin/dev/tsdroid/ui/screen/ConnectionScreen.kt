@@ -155,6 +155,7 @@ fun ConnectionScreen(
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val password by viewModel.password.collectAsStateWithLifecycle()
     val channel by viewModel.channel.collectAsStateWithLifecycle()
+    val muteOnConnect by viewModel.muteOnConnect.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val bookmarkIcons by viewModel.bookmarkIcons.collectAsStateWithLifecycle()
     val autoReconnect by viewModel.autoReconnect.collectAsStateWithLifecycle()
@@ -865,6 +866,34 @@ fun ConnectionScreen(
                                         },
                                     )
 
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(enabled = !isConnecting) {
+                                                viewModel.muteOnConnect.value = !muteOnConnect
+                                            },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        AppCheckbox(
+                                            checked = muteOnConnect,
+                                            onCheckedChange = {
+                                                viewModel.muteOnConnect.value = it
+                                            },
+                                            enabled = !isConnecting,
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "连接时静音麦克风",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                            Text(
+                                                text = "进入服务器后自动关闭麦克风",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
                                 }
                                 error?.let { errMsg ->
                                     Text(
