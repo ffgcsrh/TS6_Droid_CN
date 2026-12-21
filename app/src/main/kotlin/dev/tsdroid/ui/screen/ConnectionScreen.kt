@@ -58,6 +58,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -128,6 +129,7 @@ import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalNightMode
 import dev.tsdroid.ui.theme.LocalUiStyle
 import dev.tsdroid.ui.theme.exclusiveCardShape
+import dev.tsdroid.ui.theme.exclusiveControlShape
 import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
 import dev.tsdroid.ui.theme.neuSurface
@@ -351,7 +353,12 @@ fun ConnectionScreen(
             },
             floatingActionButton = {
                 if (isM3 && selectedTab == 0 && section == null && !overlayOpen) {
-                    FloatingActionButton(
+                    val prefsNow = LocalAppearance.current
+                    val isEx = exclusiveThemeOrNull(prefsNow.themePreset) != null
+                    val fabShape = exclusiveControlShape(prefsNow.themePreset, FloatingActionButtonDefaults.shape)
+                   FloatingActionButton(
+                        shape = fabShape,
+                        modifier = if (isEx && prefsNow.themeShowChibi) Modifier.padding(bottom = 52.dp) else Modifier,
                         onClick = { showBottomSheet = true },
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -978,8 +985,10 @@ private fun ActiveSessionCard(resume: () -> Unit, chat: () -> Unit) {
                 if (name != null) {
                     Text("$name · ${users.count { it.channelId == room }}", style = MaterialTheme.typography.bodyMedium, color = ink)
                 }
+                val actionShape = exclusiveControlShape(prefs.themePreset, ButtonDefaults.shape)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
+                        shape = actionShape,
                         onClick = resume,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
@@ -987,6 +996,7 @@ private fun ActiveSessionCard(resume: () -> Unit, chat: () -> Unit) {
                         Text(stringResource(R.string.session_here))
                     }
                     FilledTonalButton(
+                        shape = actionShape,
                         onClick = chat,
                         contentPadding = PaddingValues(horizontal = 12.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
