@@ -47,6 +47,9 @@ import dev.tsdroid.data.Appearance
 import dev.tsdroid.data.SettingsStore
 import dev.tsdroid.data.UiStyle
 import dev.tsdroid.han.R
+import dev.tsdroid.service.SoundCue
+import dev.tsdroid.service.SoundCuePlayer
+import dev.tsdroid.service.TsConnectionService
 import dev.tsdroid.ui.component.AppCard
 import dev.tsdroid.ui.component.AppFilterChip
 import dev.tsdroid.ui.component.AppSlider
@@ -268,7 +271,7 @@ fun SettingsPage(
                         ) {
                             Column(modifier = Modifier.padding(vertical = 4.dp)) {
                                 SettingsSectionTitle(stringResource(R.string.section_audio))
-                                SettingsSwitchRow("不中断媒体播放", prefs.avoidMediaFocusSteal) {
+                                SettingsSwitchRow("不中断媒体播放", prefs.avoidMediaFocusSteal, subtitle = "语音或悬浮窗运行时不暂停音乐与视频") {
                                     update(prefs.copy(avoidMediaFocusSteal = it))
                                 }
                                 // 扬声器音量增益（0% = 静音）
@@ -311,7 +314,68 @@ fun SettingsPage(
                                     checked = noiseSuppression,
                                     onCheckedChange = { scope.launch { settingsStore.setNoiseSuppression(it) } },
                                 )
-                                SettingsSwitchRow("回声消除", prefs.aecEnabled) { update(prefs.copy(aecEnabled = it)) }; SettingsSwitchRow("自动增益", prefs.agcEnabled) { update(prefs.copy(agcEnabled = it)) }; SettingsSectionTitle("提示音"); SettingsSwitchRow("启用提示音", prefs.soundCuesEnabled) { update(prefs.copy(soundCuesEnabled = it)) }; if (prefs.soundCuesEnabled) { Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { var cueVol by remember(prefs.soundCuesVolume) { mutableFloatStateOf(prefs.soundCuesVolume.toFloat()) }; Text(text = "提示音音量 : ${cueVol.roundToInt()}%", style = MaterialTheme.typography.bodyLarge); Spacer(Modifier.height(4.dp)); Slider(value = cueVol, onValueChange = { cueVol = it }, onValueChangeFinished = { update(prefs.copy(soundCuesVolume = cueVol.roundToInt().coerceIn(0, 100))) }, valueRange = 0f..100f) }; SettingsSwitchRow("进出频道提示音", prefs.soundCuesChannelEvents) { update(prefs.copy(soundCuesChannelEvents = it)) }; SettingsSwitchRow("开关麦提示音", prefs.soundCuesMuteToggle) { update(prefs.copy(soundCuesMuteToggle = it)) } }
+                                SettingsSwitchRow("回声消除", prefs.aecEnabled, subtitle = "外放开麦时消除扬声器回声，戴耳机可关闭") { update(prefs.copy(aecEnabled = it)) }
+                                SettingsSwitchRow("自动音量控制", prefs.agcEnabled, subtitle = "自动均衡麦克风输入音量") { update(prefs.copy(agcEnabled = it)) }
+                                SettingsSectionTitle("声音通知")
+                                SettingsSwitchRow("启用提示音", prefs.soundCuesEnabled, subtitle = "遵循系统静音与免打扰设置") { update(prefs.copy(soundCuesEnabled = it)) }
+                                if (prefs.soundCuesEnabled) {
+                                    var pickingCue by remember { mutableStateOf<SoundCue?>(null) }
+                                    var cueVersion by remember { mutableIntStateOf(0) }
+                                    val cuePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                                        val target = pickingCue
+                                        pickingCue = null
+                                        if (uri != null && target != null) {
+                                            if (SoundCuePlayer.importCustomCue(context, target, uri)) {
+                                                cueVersion++
+                                                SoundCuePlayer(context).play(target, force = true)
+                                            }
+                                        }
+                                    }
+                                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                                        var cueVol by remember(prefs.soundCuesVolume) { mutableFloatStateOf(prefs.soundCuesVolume.toFloat()) }
+                                        Text(text = "提示音音量 : ${cueVol.roundToInt()}%", style = MaterialTheme.typography.bodyLarge)
+                                        Spacer(Modifier.height(4.dp))
+                                        Slider(value = cueVol, onValueChange = { cueVol = it }, onValueChangeFinished = { update(prefs.copy(soundCuesVolume = cueVol.roundToInt().coerceIn(0, 100))) }, valueRange = 0f..100f)
+                                    }
+                                    SettingsSwitchRow("进出频道提示音", prefs.soundCuesChannelEvents) { update(prefs.copy(soundCuesChannelEvents = it)) }
+                                    SettingsSwitchRow("开关麦提示音", prefs.soundCuesMuteToggle) { update(prefs.copy(soundCuesMuteToggle = it)) }
+                                    SettingsSectionTitle("自定义提示音")
+                                    Text(
+                                        text = "可导入电脑客户端的 .wav 等音频文件替换内置提示音",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                    )
+                                    SoundCue.entries.forEach { cue ->
+                                        val isCustom = remember(cue, cueVersion) { SoundCuePlayer.hasCustomCue(context, cue) }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                                Text(text = cue.displayName, style = MaterialTheme.typography.bodyLarge)
+                                                Text(
+                                                    text = if (isCustom) "已导入自定义音频" else "内置提示音",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                AppTextButton(onClick = {
+                                                    pickingCue = cue
+                                                    cuePicker.launch(arrayOf("audio/*"))
+                                                }) { Text("导入") }
+                                                if (isCustom) {
+                                                    AppTextButton(onClick = {
+                                                        SoundCuePlayer.clearCustomCue(context, cue)
+                                                        cueVersion++
+                                                    }) { Text("重置") }
+                                                }
+                                            }
+                                        }
+                                    } }
                                 
                                 // ── 麦克风模式：按住说话 / 语音激活 / 开放麦克风 ──
                                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
