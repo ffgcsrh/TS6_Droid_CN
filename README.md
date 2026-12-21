@@ -2,7 +2,7 @@
 
 一款轻量的 Android 端 TeamSpeak 3 / 6 客户端。本仓库基于 `L0ckS3N/TS6_Droid_CN`（三改衍生版），在修复日常痛点 Bug 的基础上，融入个人审美与主题折腾出来的**四改龙版**，不喜勿喷～上游分别承接自 `L0ckS3N/TS6_Droid_CN`（三改）、`YUAXI/TS6_Droid_CN`（汉化与二开）以及 `flamme-demon/TS6_Droid`（原作者 Grégory D）。
 
-> ⚠️ **版本说明**：当前最新测试版本为 `2.2.4-Han-test.7`（已合并上游 `v2.2.4-Han` 更新，仓库内置固定测试签名 `debug-test.keystore`，**自 `test.4` 起后续所有测试版均可直接覆盖安装升级**）。安装包请在 **Actions → 最新构建 → Artifacts** 下载（Android 10+ / arm64-v8a），有问题或建议欢迎提 Issue。
+> ⚠️ **版本说明**：当前最新测试版本为 `2.2.4-Han-test.8`（已合并上游 `v2.2.4-Han` 更新，仓库内置固定测试签名 `debug-test.keystore`，**自 `test.4` 起后续所有测试版均可直接覆盖安装升级**）。安装包请在 **Actions → 最新构建 → Artifacts** 下载（Android 10+ / arm64-v8a），有问题或建议欢迎提 Issue。
 
 ## 功能进度清单
 
