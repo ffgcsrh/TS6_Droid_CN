@@ -325,7 +325,7 @@ fun ConnectionScreen(
                                         preset = prefsTop.themePreset,
                                         onClick = { showBottomSheet = true },
                                         contentDescription = stringResource(R.string.add_server),
-                                        size = 42.dp,
+                                        buttonSize = 42.dp,
                                         modifier = Modifier.padding(end = 6.dp),
                                     )
                                 } else if (uiStyle == UiStyle.NEUMORPHISM) {
