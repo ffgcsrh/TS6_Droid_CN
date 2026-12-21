@@ -27,6 +27,9 @@ import dev.tsdroid.han.R
 import dev.tsdroid.ui.icon.AppIcons
 import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalUiStyle
+import dev.tsdroid.ui.theme.LocalAppearance
+import dev.tsdroid.ui.theme.exclusiveCardShape
+import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
 import dev.tsdroid.ui.theme.neuSurface
 
@@ -76,7 +79,8 @@ internal fun ChatComposer(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        val composerShape = RoundedCornerShape(if (style == UiStyle.MATERIAL3) 28.dp else 24.dp)
+        val prefs = LocalAppearance.current
+        val composerShape = if (exclusiveThemeOrNull(prefs.themePreset) != null) exclusiveCardShape(prefs.themePreset, 24) else RoundedCornerShape(if (style == UiStyle.MATERIAL3) 28.dp else 24.dp)
         val innerContent: @Composable () -> Unit = {
             Column {
                 if (quote != null) {
@@ -93,7 +97,7 @@ internal fun ChatComposer(
                             Icon(Icons.Outlined.SentimentSatisfied, stringResource(R.string.chat_emoji))
                         }
                         DropdownMenu(expanded = emojis && enabled, onDismissRequest = { emojis = false }) {
-                            listOf("😄", "😂", "👍", "👋", "🙌", "🥹", "😎", "🤔", "🎉", "❤️", "🔥", "🌙")
+                            listOf("😄", "😂", "👍", "👋", "🙌", "🥹", "😎", "🤔", "🎉", "❤", "🔥", "🌙")
                                 .chunked(4).forEach { group ->
                                     Row {
                                         group.forEach { emoji ->
