@@ -150,6 +150,8 @@ fun ServerScreen(
     val isPttMode by viewModel.isPttMode.collectAsStateWithLifecycle()
     val userVolumes by viewModel.userVolumes.collectAsStateWithLifecycle()
     val isOutputMuted by viewModel.isOutputMuted.collectAsStateWithLifecycle()
+    val isRecording by viewModel.isRecording.collectAsStateWithLifecycle()
+    val recordingDurationSec by viewModel.recordingDurationSec.collectAsStateWithLifecycle()
     val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
     val unreadChannel by viewModel.unreadChannel.collectAsStateWithLifecycle()
     val unreadPrivate by viewModel.unreadPrivate.collectAsStateWithLifecycle()
@@ -358,7 +360,46 @@ fun ServerScreen(
                         },
                         onMode = viewModel::toggleVoiceMode,
                         onDisconnect = viewModel::disconnect,
+                        isRecording = isRecording,
+                        onToggleRecording = {
+                            if (isRecording) {
+                                val path = viewModel.stopCallRecording()
+                                if (path != null) Toast.makeText(context, "录音已保存：$path", Toast.LENGTH_LONG).show()
+                            } else if (viewModel.startCallRecording()) {
+                                Toast.makeText(context, "已开始本地通话录音", Toast.LENGTH_SHORT).show()
+                            }
+                        },
                     )
+                    if (isRecording) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f))
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.error, CircleShape))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                String.format(Locale.US, "正在录音  %02d:%02d", recordingDurationSec / 60, recordingDurationSec % 60),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                "停止",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        val path = viewModel.stopCallRecording()
+                                        if (path != null) Toast.makeText(context, "录音已保存：$path", Toast.LENGTH_LONG).show()
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
                     // Connection / microphone health, so a silent failure is never invisible again
                     if (reconnectStatus.active) {
                         StatusBanner(
