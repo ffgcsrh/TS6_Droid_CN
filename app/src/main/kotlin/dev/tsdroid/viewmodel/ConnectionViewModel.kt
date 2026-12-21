@@ -67,6 +67,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
     val nickname = MutableStateFlow("")
     val password = MutableStateFlow("")
     val channel = MutableStateFlow("")
+    val muteOnConnect = MutableStateFlow(false)
 
     /** Index du favori en cours d'édition, ou -1 si ajout. */
     private val _editingIndex = MutableStateFlow(-1)
@@ -273,6 +274,10 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
                 }
 
                 if (connectionFailure == null) {
+                    if (muteOnConnect.value) {
+                        service.audioBridge.setMuted(true)
+                        service.tsClient.setInputMuted(true, force = true)
+                    }
                     _connectionState.value = ConnectionState.CONNECTED
                     onConnected()
                 } else {
@@ -335,6 +340,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
         nickname.value = bookmark.nickname
         password.value = bookmark.password ?: ""
         channel.value = bookmark.channel ?: ""
+        muteOnConnect.value = bookmark.muteOnConnect
         viewModelScope.launch {
             try {
                 bookmarkStore.saveLastBookmarkAddress(bookmark.address)
@@ -385,6 +391,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
             nickname = nick,
             password = password.value.trim().takeIf { it.isNotEmpty() },
             channel = channel.value.trim().takeIf { it.isNotEmpty() },
+            muteOnConnect = muteOnConnect.value,
         )
         viewModelScope.launch {
             val idx = _editingIndex.value
@@ -414,11 +421,13 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
         nickname.value = bookmark.nickname
         password.value = bookmark.password ?: ""
         channel.value = bookmark.channel ?: ""
+        muteOnConnect.value = bookmark.muteOnConnect
         _editingIndex.value = index
     }
 
     fun cancelEdit() {
         _editingIndex.value = -1
+        muteOnConnect.value = false
         clearFields()
     }
 
@@ -430,6 +439,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
         nickname.value = ""
         password.value = ""
         channel.value = ""
+        muteOnConnect.value = false
     }
 
     fun browseChannels() {
