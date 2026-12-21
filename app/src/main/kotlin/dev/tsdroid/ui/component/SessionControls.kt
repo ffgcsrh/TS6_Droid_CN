@@ -40,6 +40,9 @@ import dev.tsdroid.ui.theme.LocalNightMode
 import dev.tsdroid.ui.theme.LocalUiStyle
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
 import dev.tsdroid.ui.theme.neuSurface
+import dev.tsdroid.ui.theme.exclusiveBorder
+import dev.tsdroid.ui.theme.exclusiveControlShape
+import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 
 @Composable
 internal fun SessionHeader(
@@ -63,22 +66,29 @@ internal fun SessionHeader(
     val style = LocalUiStyle.current
     val neu = LocalNeuPalette.current
     val colors = MaterialTheme.colorScheme
+val prefs = LocalAppearance.current
+val night = LocalNightMode.current
+val isEx = exclusiveThemeOrNull(prefs.themePreset) != null
+val pillShape = exclusiveControlShape(prefs.themePreset, CircleShape)
 
     val floatingPill: Modifier = when {
         !chat -> Modifier
         style == UiStyle.NEUMORPHISM && neu != null -> {
             Modifier.neuSurface(neu, CircleShape, NeuSurfaceStyle.Raised, elevation = 4.5.dp, containerColor = neu.base.copy(alpha = 0.94f))
         }
-        style == UiStyle.MATERIAL3 -> {
+style == UiStyle.MATERIAL3 -> {
             Modifier
-                .background(colors.surfaceContainerHigh.copy(alpha = 0.94f), CircleShape)
-                .border(1.dp, colors.outlineVariant.copy(alpha = 0.55f), CircleShape)
+                .background(colors.surfaceContainerHigh.copy(alpha = if (isEx) 0.90f else 0.94f), pillShape)
+                .then(
+                    if (isEx && prefs.cardBorder) Modifier.exclusiveBorder(prefs.themePreset, night, pillShape, width = 1.dp)
+                    else Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.55f), pillShape)
+                )
         }
-        else -> Modifier.background(colors.surfaceContainer.copy(alpha = .9f), CircleShape)
+        else -> Modifier.background(colors.surfaceContainer.copy(alpha = .9f), pillShape)
     }
 
     val headerBackdrop = if (!chat && style == UiStyle.MATERIAL3) {
-        Modifier.background(colors.surface)
+       Modifier.background(colors.surface.copy(alpha = if (isEx) 0.78f else 1f))
     } else Modifier
 
     Row(
@@ -103,7 +113,7 @@ internal fun SessionHeader(
                     .weight(1f)
                     .padding(horizontal = 8.dp)
                     .then(floatingPill)
-                    .clip(CircleShape)
+                   .clip(pillShape)
                     .clickable(onClickLabel = stringResource(R.string.away_status_title), onClick = onStatus)
                     .padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -164,7 +174,7 @@ internal fun SessionHeader(
                     else Icon(AppIcons.ReturnHome, stringResource(R.string.tab_home), tint = colors.primary)
                 }
             } else {
-                FilledTonalIconButton(onClick = onBack) {
+               FilledTonalIconButton(onClick = onBack, shape = pillShape) {
                     if (inPanel) Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.server))
                     else Icon(AppIcons.ReturnHome, stringResource(R.string.tab_home))
                 }
@@ -194,8 +204,9 @@ internal fun SessionHeader(
                     .padding(horizontal = 10.dp)
             } else if (style == UiStyle.MATERIAL3) {
                 Modifier
-                    .clip(CircleShape)
-                    .background(colors.surfaceContainerHigh, CircleShape)
+               .clip(pillShape)
+                    .background(colors.surfaceContainerHigh.copy(alpha = if (isEx) 0.88f else 1f), pillShape)
+                    .then(if (isEx && prefs.cardBorder) Modifier.exclusiveBorder(prefs.themePreset, night, pillShape, width = 0.8.dp) else Modifier)
                     .clickable(onClick = onStatus)
                     .heightIn(min = 36.dp)
                     .padding(horizontal = 10.dp)
@@ -299,6 +310,8 @@ internal fun SessionDock(
     val neu = LocalNeuPalette.current
     val scheme = MaterialTheme.colorScheme
     val night = LocalNightMode.current
+    val isEx = exclusiveThemeOrNull(prefs.themePreset) != null
+    val dockControlShape = exclusiveControlShape(prefs.themePreset, CircleShape)
     val gold = if (night) Color(0xFF49321C) else Color(0xFFFFEED6)
     val ink = if (night) Color(0xFFFFD19A) else Color(0xFF844308)
     var held by remember { mutableStateOf<Int?>(null) }
@@ -311,7 +324,7 @@ internal fun SessionDock(
             .fillMaxWidth()
             .then(
                 if (style == UiStyle.MATERIAL3 && !inChat) {
-                    Modifier.background(scheme.surfaceContainerLow)
+                   Modifier.background(scheme.surfaceContainerLow.copy(alpha = if (isEx) 0.84f else 1f))
                 } else Modifier
             )
             .windowInsetsPadding(bottomInsets)
@@ -332,10 +345,13 @@ internal fun SessionDock(
                 style == UiStyle.MATERIAL3 -> {
                     val bg = if (whisperCount > 0) gold else scheme.surfaceContainerHigh
                     Modifier
-                        .background(bg, CircleShape)
-                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
+                   .background(bg, dockControlShape)
+                        .then(
+                            if (isEx && prefs.cardBorder) Modifier.exclusiveBorder(prefs.themePreset, night, dockControlShape, width = 1.dp)
+                            else Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), dockControlShape)
+                        )
                 }
-                else -> Modifier.background(if (whisperCount > 0) gold else scheme.surfaceContainer, CircleShape)
+                else -> Modifier.background(if (whisperCount > 0) gold else scheme.surfaceContainer, dockControlShape)
             }
             Row(
                 Modifier.fillMaxWidth().then(whisperBarMod),
@@ -344,7 +360,7 @@ internal fun SessionDock(
                 Row(
                     Modifier
                         .weight(1f)
-                        .clip(CircleShape)
+                        .clip(dockControlShape)
                         .clickable(enabled = held == null, onClick = onTargets)
                         .heightIn(min = 44.dp)
                         .padding(horizontal = 12.dp),
@@ -391,6 +407,7 @@ internal fun SessionDock(
                 modifier = Modifier.weight(1.12f).height(keyHeight),
             )
             val shape = when {
+                isEx -> dockControlShape
                 inChat -> CircleShape
                 style == UiStyle.MATERIAL3 -> RoundedCornerShape(18.dp)
                 else -> RoundedCornerShape(prefs.radius.dp)
