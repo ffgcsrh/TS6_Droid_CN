@@ -61,6 +61,8 @@ internal fun SessionHeader(
     onFiles: () -> Unit,
     onMode: () -> Unit,
     onDisconnect: () -> Unit,
+    isRecording: Boolean = false,
+    onToggleRecording: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val style = LocalUiStyle.current
@@ -264,6 +266,22 @@ style == UiStyle.MATERIAL3 -> {
                         MenuAction(R.string.away_status_title, AppIcons.Profile) { menu = false; onStatus() }
                     }
                     MenuAction(R.string.server_info, AppIcons.Info) { menu = false; onInfo() }
+                    if (onToggleRecording != null) {
+                        DropdownMenuItem(
+                            text = { Text(if (isRecording) "停止录音" else "开始本地录音") },
+                            leadingIcon = {
+                                Box(
+                                    Modifier
+                                        .size(12.dp)
+                                        .background(
+                                            if (isRecording) colors.error else colors.onSurfaceVariant,
+                                            CircleShape,
+                                        ),
+                                )
+                            },
+                            onClick = { menu = false; onToggleRecording() },
+                        )
+                    }
                     MenuAction(R.string.file_manager, AppIcons.File) { menu = false; onFiles() }
                     MenuAction(R.string.voice_mode_switch, AppIcons.Tune, status != AwayStatus.DND) {
                         menu = false
