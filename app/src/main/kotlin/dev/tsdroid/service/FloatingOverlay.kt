@@ -88,6 +88,10 @@ import dev.tsdroid.ui.icon.AppIcons
 import dev.tsdroid.ui.theme.LocalAppearance
 import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalUiStyle
+import dev.tsdroid.ui.theme.LocalNightMode
+import dev.tsdroid.ui.theme.ExclusiveOverlayEmblem
+import dev.tsdroid.ui.theme.exclusiveOverlayShape
+import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -440,20 +444,31 @@ private fun CollapsedBubble(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        val prefs = LocalAppearance.current
+        val night = LocalNightMode.current
+        val exclusive = exclusiveThemeOrNull(prefs.themePreset)
+        val bubbleShape = if (exclusive != null) {
+            exclusiveOverlayShape(prefs.themePreset, prefs.themeOverlayStyle)
+        } else CircleShape
+        val exBorderColors = exclusive?.let { if (night) it.borderColorsDark else it.borderColorsLight }
         Surface(
             modifier = Modifier.size(BubbleSize),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = bubbleShape,
+            color = if (exclusive != null) {
+                (if (night) exclusive.dimTintDark else exclusive.dimTintLight).copy(alpha = 0.92f)
+            } else MaterialTheme.colorScheme.primaryContainer,
             border = BorderStroke(
                 width = when {
                     talking -> 2.5.dp
                     speaking -> 2.dp
+                    exclusive != null -> 1.6.dp
                     else -> 1.dp
                 },
                 color = when {
                     whisperTint -> WhisperAmber
                     talking -> liveColor
                     speaking -> MaterialTheme.colorScheme.primary
+                    exBorderColors != null -> exBorderColors.first().copy(alpha = 0.85f)
                     else -> MaterialTheme.colorScheme.primary.copy(alpha = .34f)
                 },
             ),
@@ -463,8 +478,17 @@ private fun CollapsedBubble(
                     Image(
                         bitmap = avatar,
                         contentDescription = null,
-                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                        modifier = Modifier.fillMaxSize().clip(bubbleShape),
                         contentScale = ContentScale.Crop,
+                    )
+                } else if (exclusive != null && exBorderColors != null) {
+                    ExclusiveOverlayEmblem(
+                        preset = prefs.themePreset,
+                        overlayStyle = prefs.themeOverlayStyle,
+                        accentColor = exBorderColors[0],
+                        secondaryColor = exBorderColors.getOrElse(1) { exBorderColors[0] },
+                        animate = prefs.themeMotion && !prefs.reducedMotion,
+                        modifier = Modifier.fillMaxSize(0.76f),
                     )
                 } else {
                     Icon(
