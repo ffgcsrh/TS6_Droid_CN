@@ -54,6 +54,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+data class PokeHistoryEntry(
+    val isOutgoing: Boolean,
+    val peerName: String,
+    val message: String,
+    val timestamp: Long,
+)
 
 data class FileAttachment(
     val fileName: String,
@@ -381,6 +387,12 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _pendingPokes = MutableStateFlow<List<IncomingPoke>>(emptyList())
     val pendingPokes: StateFlow<List<IncomingPoke>> = _pendingPokes.asStateFlow()
+    private val _pokeHistory = MutableStateFlow<List<PokeHistoryEntry>>(emptyList())
+    val pokeHistory: StateFlow<List<PokeHistoryEntry>> = _pokeHistory.asStateFlow()
+    private var lastPokeSentAtMs = 0L
+    private val pokeCooldownMs = 3_000L
+
+    fun pokeCooldownRemainingSec(): Int = ((pokeCooldownMs - (System.currentTimeMillis() - lastPokeSentAtMs)).coerceAtLeast(0L) + 999L).toInt() / 1000
 
     // Track chat visibility to avoid incrementing unread for visible tab
     var isChatOpen = false
@@ -475,7 +487,14 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
             connectionService = service
             service.setServerScreenVisible(serverScreenVisible)
             viewModelScope.launch { service.avatarCache.avatars.collect { _avatars.value = it } }
-            viewModelScope.launch { service.tsClient.pendingPokes.collect { _pendingPokes.value = it } }
+            viewModelScope.launch { service.tsClient.pendingPokes.collect { _pendingPokes.value = it
+                it.forEach { poke ->
+                    val entry = PokeHistoryEntry(false, poke.pokerName, poke.message, poke.timestamp)
+                    if (_pokeHistory.value.none { e -> e.timestamp == entry.timestamp && e.peerName == entry.peerName && e.message == entry.message }) {
+                        _pokeHistory.value = (listOf(entry) + _pokeHistory.value).take(20)
+                    }
+                }
+             } }
             _awayStatus.value = service.sessionStatus
             _awayMessage.value = service.sessionAwayMessage
             queriedPermChannels.clear()
@@ -926,6 +945,7 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
      * @return true if dispatched to an active connection, false if invalid, offline, or disconnected
      */
     fun sendPoke(peerKey: String, message: String): Boolean {
+        if (System.currentTimeMillis() - lastPokeSentAtMs < pokeCooldownMs) return false
         val normalized = PokeRules.normalizeMessage(message)
         if (!PokeRules.isValidMessage(normalized)) return false
         val client = tsClient ?: return false
@@ -938,6 +958,11 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
         } ?: return false
         if (targetId == myClientId) return false
         client.sendPoke(targetId, normalized)
+        val now = System.currentTimeMillis()
+        lastPokeSentAtMs = now
+        val peerName = _rawUsers.value.firstOrNull { it.id == targetId }?.nickname ?: peerKey
+        val entry = PokeHistoryEntry(isOutgoing = true, peerName = peerName, message = normalized, timestamp = now)
+        _pokeHistory.value = (listOf(entry) + _pokeHistory.value).take(20)
         return true
     }
 
