@@ -69,7 +69,8 @@ sealed class TreeItem {
 }
 
 private data class ChannelCardBlock(
-    val channel: Channel,
+    val key: String,
+    val channel: Channel?,
     val depth: Int,
     val users: List<User>,
     val isSpacer: Boolean,
@@ -79,27 +80,49 @@ private fun groupChannelBlocks(rows: List<TreeItem>): List<ChannelCardBlock> {
     val result = mutableListOf<ChannelCardBlock>()
     var i = 0
     while (i < rows.size) {
-        val node = rows[i] as? TreeItem.ChannelNode
-        if (node == null) {
-            i++
-            continue
+        when (val row = rows[i]) {
+            is TreeItem.ChannelNode -> {
+                val users = mutableListOf<User>()
+                var j = i + 1
+                while (j < rows.size) {
+                    val userNode = rows[j] as? TreeItem.UserNode ?: break
+                    if (userNode.user.channelId != row.channel.id) break
+                    users.add(userNode.user)
+                    j++
+                }
+                result.add(
+                    ChannelCardBlock(
+                        key = "blk_${row.channel.id}",
+                        channel = row.channel,
+                        depth = row.depth,
+                        users = users,
+                        isSpacer = parseSpacer(row.channel.name) != null,
+                    )
+                )
+                i = j
+            }
+            is TreeItem.UserNode -> {
+                val chId = row.user.channelId
+                val users = mutableListOf<User>()
+                var j = i
+                while (j < rows.size) {
+                    val userNode = rows[j] as? TreeItem.UserNode ?: break
+                    if (userNode.user.channelId != chId) break
+                    users.add(userNode.user)
+                    j++
+                }
+                result.add(
+                    ChannelCardBlock(
+                        key = "usr_blk_${chId}_${row.user.id}",
+                        channel = null,
+                        depth = (row.depth - 1).coerceAtLeast(0),
+                        users = users,
+                        isSpacer = false,
+                    )
+                )
+                i = j
+            }
         }
-        val users = mutableListOf<User>()
-        var j = i + 1
-        while (j < rows.size) {
-            val userNode = rows[j] as? TreeItem.UserNode ?: break
-            users.add(userNode.user)
-            j++
-        }
-        result.add(
-            ChannelCardBlock(
-                channel = node.channel,
-                depth = node.depth,
-                users = users,
-                isSpacer = parseSpacer(node.channel.name) != null,
-            )
-        )
-        i = j
     }
     return result
 }
@@ -127,7 +150,12 @@ fun ChannelTree(
     // Filter nulls early — JNI arrays can contain null elements
     @Suppress("USELESS_CAST")
     val safeUsers = remember(users) { users.filterNotNull() }
-    val flattened = remember(channels, safeUsers) { buildTreeItems(channels, safeUsers) }
+    val prefs = LocalAppearance.current
+    val compact = prefs.compactChannelTree
+    val usersBeforeChannels = prefs.usersBeforeChannels
+    val flattened = remember(channels, safeUsers, usersBeforeChannels) {
+        buildTreeItems(channels, safeUsers, usersBeforeChannels)
+    }
     val current = safeUsers.find { it.id == selfId }?.channelId
     val expandable = remember(channels) {
         channels.filterNotNull().filter { parseSpacer(it.name) == null }.map { it.id }.toSet()
@@ -138,7 +166,6 @@ fun ChannelTree(
         folded = folded.intersect(expandable) - channelPath(current, parents)
     }
     val treeItems = remember(flattened, folded) { visibleTreeItems(flattened, folded) }
-    val prefs = LocalAppearance.current
     val style = LocalUiStyle.current
     val neu = LocalNeuPalette.current
     val radius = when (style) {
@@ -177,8 +204,17 @@ fun ChannelTree(
                     val item = treeItems[index]
                     val channel = (item as? TreeItem.ChannelNode)?.channel
                     val spacer = channel?.let { parseSpacer(it.name) } != null
-                    val start = channel != null
-                    val end = treeItems.getOrNull(index + 1) !is TreeItem.UserNode
+                    val prev = treeItems.getOrNull(index - 1)
+                    val next = treeItems.getOrNull(index + 1)
+                    val start = channel != null || (item is TreeItem.UserNode && when (prev) {
+                        is TreeItem.ChannelNode -> prev.channel.id != item.user.channelId
+                        is TreeItem.UserNode -> prev.user.channelId != item.user.channelId
+                        null -> true
+                    })
+                    val end = next !is TreeItem.UserNode || when (item) {
+                        is TreeItem.ChannelNode -> next.user.channelId != item.channel.id
+                        is TreeItem.UserNode -> next.user.channelId != item.user.channelId
+                    }
                     val top = if (start) radius else 0.dp
                     val bottom = if (end) radius else 0.dp
                     val exclusive = exclusiveThemeOrNull(prefs.themePreset)
@@ -187,7 +223,7 @@ fun ChannelTree(
                         else RoundedCornerShape(top, top, bottom, bottom)
                     val depth = when (item) {
                         is TreeItem.ChannelNode -> item.depth
-                        is TreeItem.UserNode -> item.depth - 1
+                        is TreeItem.UserNode -> (item.depth - 1).coerceAtLeast(0)
                     }
                     val placement = if (reduced) Modifier else Modifier.animateItem()
                     val exBorderMod = if (exclusive != null && !spacer && prefs.cardBorder) {
@@ -196,7 +232,10 @@ fun ChannelTree(
                     } else Modifier
                     Box(
                         placement.fillMaxWidth()
-                            .padding(start = (depth.coerceAtMost(5) * 10).dp, bottom = if (end) 8.dp else 0.dp)
+                            .padding(
+                                start = (depth.coerceAtMost(5) * 10).dp,
+                                bottom = if (end) (if (compact) 4.dp else 8.dp) else 0.dp,
+                            )
                             .background(if (spacer) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = (prefs.uiOpacity / 100f).coerceIn(0.65f, 0.96f)), card)
                             .then(exBorderMod),
                     ) {
@@ -214,11 +253,12 @@ fun ChannelTree(
                                 onLongClick = onChannelLongPress?.let { { it(item.channel) } },
                                 isWhisperTarget = item.channel.id in whisperChannelIds,
                                 icon = channelIcons[item.channel.iconId],
+                                compact = compact,
                             )
                             is TreeItem.UserNode -> UserItem(
                                 user = item.user,
                                 avatar = item.user.uid?.let { userAvatars[it] },
-                                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, bottom = if (end) 5.dp else 0.dp),
+                                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, bottom = if (end) (if (compact) 3.dp else 5.dp) else 0.dp),
                                 onClick = onUserClick?.let { { it(item.user) } },
                                 onLongClick = onUserLongPress?.let { { it(item.user) } },
                                 onToggleMute = onUserLongClick?.let { { it(item.user) } },
@@ -228,15 +268,15 @@ fun ChannelTree(
                                 isWhisperTalking = item.user.id in whisperTalkingUserIds,
                                 isWhisperModeActive = whisperModeActive,
                                 isSelf = item.user.id == selfId,
+                                compact = compact,
                             )
                         }
                     }
                 }
             }
         } else {
-            // Material 3 & Neumorphism render each channel + its direct users as one unified card block:
-            // - Material 3 gets clean continuous outlines/tonal containers with no mid-card border seams.
-            // - Neumorphism gets continuous soft dual outer shadows around the whole channel card with zero seams.
+            // Material 3 & Neumorphism render each channel + its direct users as one unified card block
+            // (and render a standalone indented member card when sub-channels precede direct members).
             val blocks = remember(treeItems) { groupChannelBlocks(treeItems) }
             val colors = MaterialTheme.colorScheme
             val night = LocalNightMode.current
@@ -246,17 +286,24 @@ fun ChannelTree(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(
                     horizontal = if (style == UiStyle.NEUMORPHISM) 10.dp else 4.dp,
-                    vertical = if (style == UiStyle.NEUMORPHISM) 8.dp else 4.dp,
+                    vertical = if (compact) 3.dp else (if (style == UiStyle.NEUMORPHISM) 8.dp else 4.dp),
                 ),
-                verticalArrangement = Arrangement.spacedBy(if (style == UiStyle.NEUMORPHISM) 14.dp else 8.dp),
+                verticalArrangement = Arrangement.spacedBy(
+                    when {
+                        compact && style == UiStyle.NEUMORPHISM -> 8.dp
+                        compact -> 4.dp
+                        style == UiStyle.NEUMORPHISM -> 14.dp
+                        else -> 8.dp
+                    }
+                ),
             ) {
-                items(blocks, key = { "blk_${it.channel.id}" }) { block ->
+                items(blocks, key = { it.key }) { block ->
                     val placement = if (reduced) Modifier else Modifier.animateItem()
                     val containerMod = when {
                         block.isSpacer -> Modifier
                         style == UiStyle.NEUMORPHISM && neu != null -> {
                             Modifier
-                                .neuSurface(neu, cardShape, NeuSurfaceStyle.Raised, elevation = 5.dp)
+                                .neuSurface(neu, cardShape, NeuSurfaceStyle.Raised, elevation = if (compact) 3.dp else 5.dp)
                                 .clip(cardShape)
                         }
                         exclusive != null -> {
@@ -283,25 +330,31 @@ fun ChannelTree(
                             .padding(start = (block.depth.coerceAtMost(5) * 10).dp)
                             .then(containerMod),
                     ) {
-                        ChannelRow(
-                            channel = block.channel,
-                            userCount = userCountByChannel[block.channel.id] ?: 0,
-                            expanded = block.channel.id !in folded,
-                            current = block.channel.id == current,
-                            onExpand = {
-                                val id = block.channel.id
-                                folded = if (id in folded) folded - id else folded + id
-                            },
-                            onJoin = { onChannelClick(block.channel.id) },
-                            onLongClick = onChannelLongPress?.let { { it(block.channel) } },
-                            isWhisperTarget = block.channel.id in whisperChannelIds,
-                            icon = channelIcons[block.channel.iconId],
-                        )
-                        if (block.users.isNotEmpty()) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                                color = colors.outlineVariant.copy(alpha = 0.4f),
+                        val ch = block.channel
+                        if (ch != null) {
+                            ChannelRow(
+                                channel = ch,
+                                userCount = userCountByChannel[ch.id] ?: 0,
+                                expanded = ch.id !in folded,
+                                current = ch.id == current,
+                                onExpand = {
+                                    val id = ch.id
+                                    folded = if (id in folded) folded - id else folded + id
+                                },
+                                onJoin = { onChannelClick(ch.id) },
+                                onLongClick = onChannelLongPress?.let { { it(ch) } },
+                                isWhisperTarget = ch.id in whisperChannelIds,
+                                icon = channelIcons[ch.iconId],
+                                compact = compact,
                             )
+                        }
+                        if (block.users.isNotEmpty()) {
+                            if (ch != null) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    color = colors.outlineVariant.copy(alpha = 0.4f),
+                                )
+                            }
                             block.users.forEachIndexed { idx, user ->
                                 UserItem(
                                     user = user,
@@ -311,7 +364,8 @@ fun ChannelTree(
                                         .padding(
                                             start = 14.dp,
                                             end = 4.dp,
-                                            bottom = if (idx == block.users.lastIndex) 6.dp else 0.dp,
+                                            top = if (ch == null && idx == 0) (if (compact) 3.dp else 6.dp) else 0.dp,
+                                            bottom = if (idx == block.users.lastIndex) (if (compact) 3.dp else 6.dp) else 0.dp,
                                         ),
                                     onClick = onUserClick?.let { { it(user) } },
                                     onLongClick = onUserLongPress?.let { { it(user) } },
@@ -322,6 +376,7 @@ fun ChannelTree(
                                     isWhisperTalking = user.id in whisperTalkingUserIds,
                                     isWhisperModeActive = whisperModeActive,
                                     isSelf = user.id == selfId,
+                                    compact = compact,
                                 )
                             }
                         }
@@ -365,6 +420,7 @@ private fun ChannelRow(
     onLongClick: (() -> Unit)? = null,
     isWhisperTarget: Boolean = false,
     icon: ImageBitmap? = null,
+    compact: Boolean = false,
 ) {
     val spacer = remember(channel.name) { parseSpacer(channel.name) }
 
@@ -418,42 +474,42 @@ private fun ChannelRow(
             label = "expandChannel",
         )
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = if (compact) 8.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
         ) {
             Row(
-                Modifier.weight(1f).heightIn(min = 50.dp)
+                Modifier.weight(1f).heightIn(min = if (compact) 38.dp else 50.dp)
                     .combinedClickable(
                         onClick = if (channel.hasPassword && !current) onJoin else onExpand,
                         onLongClick = onLongClick,
                     ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
             ) {
                 Icon(
                     AppIcons.Chevron,
                     stringResource(if (expanded) R.string.collapse_room else R.string.expand_room, channel.name),
-                    Modifier.size(32.dp).combinedClickable(onClick = onExpand).padding(6.dp).rotate(angle),
+                    Modifier.size(if (compact) 26.dp else 32.dp).combinedClickable(onClick = onExpand).padding(if (compact) 4.dp else 6.dp).rotate(angle),
                 )
-                if (icon != null) Image(icon, null, Modifier.size(20.dp), contentScale = ContentScale.Fit)
+                if (icon != null) Image(icon, null, Modifier.size(if (compact) 16.dp else 20.dp), contentScale = ContentScale.Fit)
                 Text(
                     channel.name,
                     Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
+                    style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+                    maxLines = if (compact) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (isWhisperTarget) Icon(
                     AppIcons.Whisper,
                     stringResource(R.string.whisper_channel_target),
-                    Modifier.size(16.dp),
+                    Modifier.size(if (compact) 14.dp else 16.dp),
                     tint = colors.tertiary,
                 )
                 if (channel.hasPassword) Icon(
                     AppIcons.Lock,
                     stringResource(R.string.channel_password_required),
-                    Modifier.size(14.dp),
+                    Modifier.size(if (compact) 12.dp else 14.dp),
                 )
                 Text("($userCount)", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
@@ -462,12 +518,12 @@ private fun ChannelRow(
                     modifier = if (style == UiStyle.NEUMORPHISM && neu != null) {
                         Modifier
                             .neuSurface(neu, CircleShape, NeuSurfaceStyle.Inset, elevation = 2.5.dp)
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 3.dp else 5.dp)
                     } else Modifier,
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(AppIcons.Channel, null, Modifier.size(16.dp), tint = colors.primary)
+                    Icon(AppIcons.Channel, null, Modifier.size(if (compact) 14.dp else 16.dp), tint = colors.primary)
                     Text(
                         stringResource(R.string.current_room),
                         color = colors.primary,
@@ -480,7 +536,7 @@ private fun ChannelRow(
                         .neuSurface(neu, CircleShape, NeuSurfaceStyle.Raised, elevation = 3.5.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onJoin)
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                        .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 4.dp else 7.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -493,6 +549,7 @@ private fun ChannelRow(
                 TextButton(
                     onClick = onJoin,
                     shape = exclusiveControlShape(LocalAppearance.current.themePreset, CircleShape),
+                    contentPadding = if (compact) PaddingValues(horizontal = 10.dp, vertical = 2.dp) else ButtonDefaults.TextButtonContentPadding,
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = if (style == UiStyle.MATERIAL3) colors.secondaryContainer else colors.primaryContainer,
                         contentColor = if (style == UiStyle.MATERIAL3) colors.onSecondaryContainer else colors.primary,
@@ -503,7 +560,11 @@ private fun ChannelRow(
     }
 }
 
-private fun buildTreeItems(channels: List<Channel>, users: List<User>): List<TreeItem> {
+internal fun buildTreeItems(
+    channels: List<Channel>,
+    users: List<User>,
+    usersBeforeChannels: Boolean = true,
+): List<TreeItem> {
     if (channels.isEmpty()) return emptyList()
 
     // Filter out any null elements that may come from JNI
@@ -521,13 +582,22 @@ private fun buildTreeItems(channels: List<Channel>, users: List<User>): List<Tre
 
     fun addChannel(channel: Channel, depth: Int) {
         items.add(TreeItem.ChannelNode(channel, depth))
-        // Add users in this channel
-        usersByChannel[channel.id]?.forEach { user ->
-            items.add(TreeItem.UserNode(user, depth + 1))
-        }
-        // Add sub-channels (filter nulls from JNI array)
-        tree.getChildren(channel.id)?.filterNotNull()?.forEach { child ->
-            addChannel(child, depth + 1)
+        val directUsers = usersByChannel[channel.id].orEmpty()
+        val children = tree.getChildren(channel.id)?.filterNotNull().orEmpty()
+        if (usersBeforeChannels) {
+            directUsers.forEach { user ->
+                items.add(TreeItem.UserNode(user, depth + 1))
+            }
+            children.forEach { child ->
+                addChannel(child, depth + 1)
+            }
+        } else {
+            children.forEach { child ->
+                addChannel(child, depth + 1)
+            }
+            directUsers.forEach { user ->
+                items.add(TreeItem.UserNode(user, depth + 1))
+            }
         }
     }
 

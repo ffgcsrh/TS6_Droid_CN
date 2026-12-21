@@ -382,6 +382,24 @@ internal fun ColumnScope.AppearanceSettingsContent(
     }
 
     AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 4.dp)) {
+            SettingsSectionTitle("频道列表")
+            SettingsSwitchRow(
+                label = "紧凑型频道列表",
+                checked = prefs.compactChannelTree,
+                subtitle = "缩小频道与成员行距，同屏显示更多内容",
+                onCheckedChange = { update(prefs.copy(compactChannelTree = it)) },
+            )
+            SettingsSwitchRow(
+                label = "在频道前面显示客户端",
+                checked = prefs.usersBeforeChannels,
+                subtitle = "关闭后将先显示子频道，再显示当前频道成员",
+                onCheckedChange = { update(prefs.copy(usersBeforeChannels = it)) },
+            )
+        }
+    }
+
+    AppCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().clickable { showResetDialog = true }.padding(horizontal = 14.dp, vertical = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Text("恢复默认外观", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium)
         }

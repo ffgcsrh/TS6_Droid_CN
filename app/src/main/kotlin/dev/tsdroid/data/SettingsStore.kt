@@ -95,6 +95,9 @@ val soundCuesMuteToggle: Boolean = true,
 val soundCueMessageEnabled: Boolean = true,
 val chat24HourTime: Boolean = true,
 val duckOnTalkPercent: Int = 0,
+val compactChannelTree: Boolean = false,
+val usersBeforeChannels: Boolean = true,
+val showAuditEvents: Boolean = false,
 )
 
 private val styleKey = stringPreferencesKey("theme_style")
@@ -138,6 +141,9 @@ private val soundCuesMuteToggleKey = booleanPreferencesKey("sound_cues_mute_togg
 private val soundCueMessageEnabledKey = booleanPreferencesKey("sound_cue_message_enabled")
 private val chat24HourTimeKey = booleanPreferencesKey("chat_24_hour_time")
 private val AUDIO_DUCK_ON_TALK_PERCENT = intPreferencesKey("audio_duck_on_talk_percent")
+private val compactChannelTreeKey = booleanPreferencesKey("tree_compact_mode")
+private val usersBeforeChannelsKey = booleanPreferencesKey("tree_users_before_channels")
+private val showAuditEventsKey = booleanPreferencesKey("chat_show_audit_events")
 
 class SettingsStore(private val context: Context) {
     val appearance = context.settingsDataStore.data.map { p ->
@@ -183,6 +189,9 @@ class SettingsStore(private val context: Context) {
             soundCueMessageEnabled = p[soundCueMessageEnabledKey] ?: true,
             chat24HourTime = p[chat24HourTimeKey] ?: true,
             duckOnTalkPercent = (p[AUDIO_DUCK_ON_TALK_PERCENT] ?: 0).coerceIn(0, 80),
+            compactChannelTree = p[compactChannelTreeKey] ?: false,
+            usersBeforeChannels = p[usersBeforeChannelsKey] ?: true,
+            showAuditEvents = p[showAuditEventsKey] ?: false,
         )
     }.distinctUntilChanged()
 
@@ -229,6 +238,9 @@ class SettingsStore(private val context: Context) {
             p[soundCueMessageEnabledKey] = value.soundCueMessageEnabled
             p[chat24HourTimeKey] = value.chat24HourTime
             p[AUDIO_DUCK_ON_TALK_PERCENT] = value.duckOnTalkPercent.coerceIn(0, 80)
+            p[compactChannelTreeKey] = value.compactChannelTree
+            p[usersBeforeChannelsKey] = value.usersBeforeChannels
+            p[showAuditEventsKey] = value.showAuditEvents
         }
     }
 
@@ -242,6 +254,18 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setDuckOnTalkPercent(percent: Int) {
         context.settingsDataStore.edit { it[AUDIO_DUCK_ON_TALK_PERCENT] = percent.coerceIn(0, 80) }
+    }
+
+    suspend fun setCompactChannelTree(enabled: Boolean) {
+        context.settingsDataStore.edit { it[compactChannelTreeKey] = enabled }
+    }
+
+    suspend fun setUsersBeforeChannels(enabled: Boolean) {
+        context.settingsDataStore.edit { it[usersBeforeChannelsKey] = enabled }
+    }
+
+    suspend fun setShowAuditEvents(enabled: Boolean) {
+        context.settingsDataStore.edit { it[showAuditEventsKey] = enabled }
     }
 
 

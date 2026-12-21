@@ -109,6 +109,25 @@ fun MessageBubble(
     val timeFormat = remember(use24HourTime) { SimpleDateFormat(if (use24HourTime) "HH:mm" else "h:mm a", Locale.getDefault()) }
 
     val scheme = MaterialTheme.colorScheme
+    if (message.isSystem) {
+        val sysShape = dev.tsdroid.ui.theme.exclusiveSmallShape(LocalAppearance.current.themePreset, CircleShape)
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "${timeFormat.format(Date(message.timestamp))}  ${message.text}",
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier
+                    .background(scheme.surfaceContainerHighest.copy(alpha = 0.78f), sysShape)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+        return
+    }
     val night = LocalNightMode.current
     val context = LocalContext.current
     val (quote, body) = remember(message.text) { splitChatQuote(message.text) }

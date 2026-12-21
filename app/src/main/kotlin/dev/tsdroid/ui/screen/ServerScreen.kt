@@ -94,7 +94,9 @@ import dev.tsdroid.service.WhisperTargets
 import dev.tsdroid.ui.component.AppBackground
 import dev.tsdroid.ui.component.AppTextButton
 import dev.tsdroid.ui.component.AppTonalButton
+import dev.tsdroid.ui.component.AudioPreviewDialog
 import dev.tsdroid.ui.component.AwayStatusSheet
+import dev.tsdroid.ui.component.ChannelInfoSheet
 import dev.tsdroid.ui.component.ChannelPasswordDialog
 import dev.tsdroid.ui.component.ChannelTree
 import dev.tsdroid.ui.component.ChatView
@@ -169,6 +171,10 @@ fun ServerScreen(
     val previewImageName by viewModel.previewImageName.collectAsStateWithLifecycle()
     val currentFilePath by viewModel.currentFilePath.collectAsStateWithLifecycle()
     val fileManagerLoading by viewModel.fileManagerLoading.collectAsStateWithLifecycle()
+    val fileTransferState by viewModel.fileTransferState.collectAsStateWithLifecycle()
+    val fileListError by viewModel.fileListError.collectAsStateWithLifecycle()
+    val fileListPermissionDenied by viewModel.fileListPermissionDenied.collectAsStateWithLifecycle()
+    val audioPreviewState by viewModel.audioPreviewState.collectAsStateWithLifecycle()
     val channelPermissions by viewModel.currentChannelPermissions.collectAsStateWithLifecycle()
     val reconnectStatus by viewModel.reconnectStatus.collectAsStateWithLifecycle()
     val micStatus by viewModel.micStatus.collectAsStateWithLifecycle()
@@ -193,6 +199,7 @@ fun ServerScreen(
     // into several conversation chips.
     var pmTargetUid by remember { mutableStateOf<String?>(null) }
     var showServerInfo by remember { mutableStateOf(false) }
+    var showChannelInfo by remember { mutableStateOf(false) }
 
     val onlinePeers = remember(users, viewModel.myClientId) {
         users.filter { it.id != viewModel.myClientId }.associateBy { PrivateConversations.keyFor(it.uid, it.id) }
@@ -303,6 +310,13 @@ fun ServerScreen(
             onDismiss = { showServerInfo = false },
         )
     }
+    if (showChannelInfo) {
+        ChannelInfoSheet(
+            channel = channels.find { it.id == roomId },
+            permissionHints = channelPermissions,
+            onDismiss = { showChannelInfo = false },
+        )
+    }
 
     val back: () -> Unit = {
         when {
@@ -354,6 +368,7 @@ fun ServerScreen(
                         onStatus = { awaySheetOpen = true },
                         onOutput = viewModel::toggleOutputMute,
                         onInfo = { showServerInfo = true },
+                        onChannelInfo = { showChannelInfo = true },
                         onFiles = {
                             chatOpen = false
                             viewModel.toggleFileManager()
@@ -532,6 +547,9 @@ fun ServerScreen(
                             isLoading = fileManagerLoading,
                             users = users,
                             permissionHints = channelPermissions,
+                            transferState = fileTransferState,
+                            errorMessage = fileListError,
+                            isPermissionDenied = fileListPermissionDenied,
                             onNavigateToFolder = { viewModel.navigateToFolder(it) },
                             onNavigateUp = { viewModel.navigateUp() },
                             onRefresh = { viewModel.refreshFileList() },
@@ -546,6 +564,9 @@ fun ServerScreen(
                                     is ShareTarget.PrivateMessage -> viewModel.shareFile(target.peerKey, name, size)
                                 }
                             },
+                            onCancelTransfer = { viewModel.cancelFileTransfer() },
+                            onPreviewAudio = { viewModel.previewAudioFile(it) },
+                            onShareExternal = { viewModel.shareFileExternally(it) },
                             onDismiss = { viewModel.closeFileManager() },
                             onPreviewImage = { fileName ->
                                 viewModel.previewImageFile(fileName)
@@ -839,6 +860,7 @@ fun ServerScreen(
     // GlassOverlayHost slot (including FileManagerDialog's nested GlassDialogs) or while a
     // full-screen image preview Dialog is up.
     val hasOtherGlassOverlay = showServerInfo ||
+        showChannelInfo ||
         choosePattern ||
         pickingPeer ||
         whisperSheetOpen ||
@@ -849,7 +871,8 @@ fun ServerScreen(
         awaySheetOpen ||
         pokeTarget != null ||
         fileManagerOpen ||
-        previewImageBitmap != null
+        previewImageBitmap != null ||
+        audioPreviewState != null
 
     val currentPoke = pendingPokes.firstOrNull()
     if (currentPoke != null && !hasOtherGlassOverlay) {
@@ -881,6 +904,16 @@ fun ServerScreen(
                     selectChat(1)
                 }
             },
+        )
+    }
+
+    // Audio preview dialog for channel audio files
+    audioPreviewState?.let { preview ->
+        AudioPreviewDialog(
+            fileName = preview.fileName,
+            localFile = preview.localFile,
+            onShareExternal = { viewModel.shareFileExternally(preview.fileName) },
+            onDismiss = { viewModel.closeAudioPreview() },
         )
     }
 

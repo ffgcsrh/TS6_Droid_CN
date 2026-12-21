@@ -69,6 +69,18 @@ data class FileAttachment(
     val channelId: Long = 0L,
 )
 
+data class FileTransferState(
+    val fileName: String,
+    val isUpload: Boolean,
+    val sizeBytes: Long,
+    val startedAtMs: Long = System.currentTimeMillis(),
+)
+
+data class AudioPreviewState(
+    val fileName: String,
+    val localFile: java.io.File,
+)
+
 data class ChatMessage(
     val sender: String,
     val text: String,
@@ -78,6 +90,7 @@ data class ChatMessage(
     val senderId: Int = 0,
     val fileAttachment: FileAttachment? = null,
     val senderUid: String? = null,
+    val isSystem: Boolean = false,
 )
 
 sealed class DownloadState {
@@ -381,6 +394,23 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
     private val _fileManagerLoading = MutableStateFlow(false)
     val fileManagerLoading: StateFlow<Boolean> = _fileManagerLoading.asStateFlow()
 
+    private val _fileTransferState = MutableStateFlow<FileTransferState?>(null)
+    val fileTransferState: StateFlow<FileTransferState?> = _fileTransferState.asStateFlow()
+
+    private val _fileListError = MutableStateFlow<String?>(null)
+    val fileListError: StateFlow<String?> = _fileListError.asStateFlow()
+
+    private val _fileListPermissionDenied = MutableStateFlow(false)
+    val fileListPermissionDenied: StateFlow<Boolean> = _fileListPermissionDenied.asStateFlow()
+
+    private val _audioPreviewState = MutableStateFlow<AudioPreviewState?>(null)
+    val audioPreviewState: StateFlow<AudioPreviewState?> = _audioPreviewState.asStateFlow()
+
+    private var activeTransferJob: Job? = null
+    private var showAuditEventsEnabled = false
+    private var lastAuditChannelId: Long? = null
+    private var lastAuditMembers: List<dev.tsdroid.data.ChannelMemberSnapshot> = emptyList()
+
     /** Permission hints for the current channel (bitflags from Channel.PERM_*) */
     val currentChannelPermissions: StateFlow<Long> = combine(_channels, _rawUsers) { channels, users ->
         val myId = tsClient?.clientId ?: return@combine 0L
@@ -513,9 +543,49 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             viewModelScope.launch {
-                service.tsClient.users.collect {
-                    _rawUsers.value = it
-                    syncUserAudio(it)
+                settingsStore.appearance.collect { appearance ->
+                    showAuditEventsEnabled = appearance.showAuditEvents
+                }
+            }
+            viewModelScope.launch {
+                service.tsClient.users.collect { nextUsers ->
+                    val myId = service.tsClient.clientId
+                    val nextChannelId = nextUsers.firstOrNull { it.id == myId }?.channelId
+                    val nextSnapshots = nextUsers.map {
+                        dev.tsdroid.data.ChannelMemberSnapshot(
+                            id = it.id,
+                            channelId = it.channelId,
+                            nickname = it.nickname.orEmpty(),
+                            clientType = it.clientType.toInt(),
+                        )
+                    }
+                    if (showAuditEventsEnabled) {
+                        val events = dev.tsdroid.data.diffChannelMembers(
+                            prevChannelId = lastAuditChannelId,
+                            prevUsers = lastAuditMembers,
+                            nextChannelId = nextChannelId,
+                            nextUsers = nextSnapshots,
+                            selfId = myId,
+                        )
+                        if (events.isNotEmpty()) {
+                            val now = System.currentTimeMillis()
+                            val newMessages = events.mapIndexed { idx, evt ->
+                                val label = if (evt.joined) "${evt.nickname} 进入了频道" else "${evt.nickname} 离开了频道"
+                                ChatMessage(
+                                    sender = "系统",
+                                    text = label,
+                                    timestamp = now + idx,
+                                    isSystem = true,
+                                )
+                            }
+                            _channelMessages.value = _channelMessages.value + newMessages
+                            scheduleSave()
+                        }
+                    }
+                    lastAuditChannelId = nextChannelId
+                    lastAuditMembers = nextSnapshots
+                    _rawUsers.value = nextUsers
+                    syncUserAudio(nextUsers)
                 }
             }
             viewModelScope.launch {
@@ -575,6 +645,10 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
             }
             viewModelScope.launch {
                 service.tsClient.commandErrors.collect { message ->
+                    if (_fileManagerOpen.value && dev.tsdroid.ui.component.isPermissionDeniedError(message)) {
+                        _fileListPermissionDenied.value = true
+                        _fileListError.value = "无权访问此频道的文件列表：$message"
+                    }
                     withContext(Dispatchers.Main) {
                         Toast.makeText(getApplication(), message, Toast.LENGTH_SHORT).show()
                     }
@@ -1470,15 +1544,33 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
     fun closeFileManager() {
         fileRefreshJob?.cancel()
         _fileManagerLoading.value = false
+        _fileListError.value = null
+        _fileListPermissionDenied.value = false
         _fileManagerOpen.value = false
         _currentFilePath.value = "/"
         _fileList.value = emptyList()
+    }
+
+    fun cancelFileTransfer() {
+        val transfer = _fileTransferState.value
+        activeTransferJob?.cancel()
+        activeTransferJob = null
+        _fileTransferState.value = null
+        if (transfer != null) {
+            Toast.makeText(
+                getApplication(),
+                "已取消${if (transfer.isUpload) "上传" else "下载"}：${transfer.fileName}",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
     }
 
     fun refreshFileList(afterOperation: Boolean = false) {
         if (!_fileManagerOpen.value) return
         fileRefreshJob?.cancel()
         _fileManagerLoading.value = false
+        _fileListError.value = null
+        _fileListPermissionDenied.value = false
         val client = tsClient ?: run { Log.w(TAG, "refreshFileList: tsClient is null"); return }
         val channelId = currentChannelId()
         if (channelId == 0L) { Log.w(TAG, "refreshFileList: channelId is 0"); return }
@@ -1490,7 +1582,24 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
                 try {
                     val files = client.listFiles(channelId, path)
                     if (isActive && tsClient === client && currentChannelId() == channelId) {
-                        _fileList.value = files ?: emptyList()
+                        if (files == null) {
+                            val denied = (currentChannelPermissions.value != 0L &&
+                                (currentChannelPermissions.value and Channel.PERM_FILE_BROWSE) == 0L) ||
+                                _fileListPermissionDenied.value
+                            if (denied) {
+                                _fileListPermissionDenied.value = true
+                                if (_fileListError.value == null) {
+                                    _fileListError.value = "当前账号在此频道缺少文件浏览权限"
+                                }
+                            } else {
+                                _fileListError.value = "获取文件列表失败，请稍后重试"
+                            }
+                            _fileList.value = emptyList()
+                        } else {
+                            _fileListError.value = null
+                            _fileListPermissionDenied.value = false
+                            _fileList.value = files
+                        }
                     }
                 } finally {
                     if (isActive) _fileManagerLoading.value = false
@@ -1576,6 +1685,9 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
         scheduleSave()
     }
 
+    private fun lookupFileSize(fileName: String): Long =
+        _fileList.value.firstOrNull { it.name == fileName }?.size ?: 0L
+
     fun downloadFileFromManager(fileName: String) {
         val client = tsClient ?: return
         val channelId = currentChannelId()
@@ -1583,20 +1695,32 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
         val fullName = currentPath.trimStart('/') + fileName
         val host = serverAddress?.substringBefore(':') ?: "unknown"
         val cachePath = "ch$channelId/$fullName"
+        val sizeBytes = lookupFileSize(fileName)
 
-        viewModelScope.launch(Dispatchers.IO) {
-            val cached = fileCache.get(host, cachePath)
-            val bytes = cached ?: client.downloadFile(channelId, "/$fullName")
-            if (bytes != null) {
-                if (cached == null) {
-                    fileCache.put(host, cachePath, bytes)
-                }
-                val dlUri = saveToDownloads(fileName, bytes)
-                if (dlUri != null) {
+        activeTransferJob?.cancel()
+        val transfer = FileTransferState(fileName, isUpload = false, sizeBytes = sizeBytes)
+        activeTransferJob = viewModelScope.launch(Dispatchers.IO) {
+            _fileTransferState.value = transfer
+            try {
+                val cached = fileCache.get(host, cachePath)
+                val bytes = cached ?: client.downloadFile(channelId, "/$fullName")
+                if (bytes != null) {
+                    if (cached == null) {
+                        fileCache.put(host, cachePath, bytes)
+                    }
+                    val dlUri = saveToDownloads(fileName, bytes)
+                    if (dlUri != null) {
+                        withContext(Dispatchers.Main) {
+                            openFileUri(dlUri, fileName)
+                        }
+                    }
+                } else {
                     withContext(Dispatchers.Main) {
-                        openFileUri(dlUri, fileName)
+                        Toast.makeText(getApplication(), R.string.download_failed, Toast.LENGTH_SHORT).show()
                     }
                 }
+            } finally {
+                if (_fileTransferState.value === transfer) _fileTransferState.value = null
             }
         }
     }
@@ -1608,22 +1732,149 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
         val fullName = currentPath.trimStart('/') + fileName
         val host = serverAddress?.substringBefore(':') ?: "unknown"
         val cachePath = "ch$channelId/$fullName"
+        val sizeBytes = lookupFileSize(fileName)
 
-        viewModelScope.launch(Dispatchers.IO) {
-            val cached = fileCache.get(host, cachePath)
-            val bytes = cached ?: client.downloadFile(channelId, "/$fullName")
-            if (bytes != null) {
-                if (cached == null) {
-                    fileCache.put(host, cachePath, bytes)
+        activeTransferJob?.cancel()
+        val transfer = FileTransferState(fileName, isUpload = false, sizeBytes = sizeBytes)
+        activeTransferJob = viewModelScope.launch(Dispatchers.IO) {
+            _fileTransferState.value = transfer
+            try {
+                val cached = fileCache.get(host, cachePath)
+                val bytes = cached ?: client.downloadFile(channelId, "/$fullName")
+                if (bytes != null) {
+                    if (cached == null) {
+                        fileCache.put(host, cachePath, bytes)
+                    }
+                    // Decode off the main thread, sampled to a sane size
+                    val bitmap = withContext(Dispatchers.Default) {
+                        decodeSampledBitmap(bytes, 2048)?.asImageBitmap()
+                    }
+                    if (bitmap != null) {
+                        _previewImageBitmap.value = bitmap
+                        _previewImageName.value = fileName
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(getApplication(), R.string.download_failed, Toast.LENGTH_SHORT).show()
+                    }
                 }
-                // Decode off the main thread, sampled to a sane size
-                val bitmap = withContext(Dispatchers.Default) {
-                    decodeSampledBitmap(bytes, 2048)?.asImageBitmap()
+            } finally {
+                if (_fileTransferState.value === transfer) _fileTransferState.value = null
+            }
+        }
+    }
+
+    fun previewAudioFile(fileName: String) {
+        val client = tsClient ?: return
+        val channelId = currentChannelId()
+        val currentPath = _currentFilePath.value
+        val fullName = currentPath.trimStart('/') + fileName
+        val host = serverAddress?.substringBefore(':') ?: "unknown"
+        val cachePath = "ch$channelId/$fullName"
+        val sizeBytes = lookupFileSize(fileName)
+
+        activeTransferJob?.cancel()
+        val transfer = FileTransferState(fileName, isUpload = false, sizeBytes = sizeBytes)
+        activeTransferJob = viewModelScope.launch(Dispatchers.IO) {
+            _fileTransferState.value = transfer
+            try {
+                val cached = fileCache.get(host, cachePath)
+                val bytes = cached ?: client.downloadFile(channelId, "/$fullName")
+                if (bytes != null) {
+                    if (cached == null) {
+                        fileCache.put(host, cachePath, bytes)
+                    }
+                    val dir = java.io.File(getApplication<Application>().cacheDir, "audio_preview").apply { mkdirs() }
+                    val safeName = dev.tsdroid.ui.component.sanitizeSharedFileName(fileName)
+                    val tempFile = java.io.File(dir, safeName)
+                    tempFile.writeBytes(bytes)
+                    _audioPreviewState.value = AudioPreviewState(fileName, tempFile)
+                } else {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(getApplication(), R.string.download_failed, Toast.LENGTH_SHORT).show()
+                    }
                 }
-                if (bitmap != null) {
-                    _previewImageBitmap.value = bitmap
-                    _previewImageName.value = fileName
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                Log.w(TAG, "previewAudioFile failed for $fileName", e)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(getApplication(), "无法加载音频文件", Toast.LENGTH_SHORT).show()
                 }
+            } finally {
+                if (_fileTransferState.value === transfer) _fileTransferState.value = null
+            }
+        }
+    }
+
+    fun closeAudioPreview() {
+        val current = _audioPreviewState.value
+        _audioPreviewState.value = null
+        if (current != null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { current.localFile.delete() }
+            }
+        }
+    }
+
+    fun shareFileExternally(fileName: String) {
+        val client = tsClient ?: return
+        val channelId = currentChannelId()
+        val currentPath = _currentFilePath.value
+        val fullName = currentPath.trimStart('/') + fileName
+        val host = serverAddress?.substringBefore(':') ?: "unknown"
+        val cachePath = "ch$channelId/$fullName"
+        val sizeBytes = lookupFileSize(fileName)
+
+        activeTransferJob?.cancel()
+        val transfer = FileTransferState(fileName, isUpload = false, sizeBytes = sizeBytes)
+        activeTransferJob = viewModelScope.launch(Dispatchers.IO) {
+            _fileTransferState.value = transfer
+            try {
+                val cached = fileCache.get(host, cachePath)
+                val bytes = cached ?: client.downloadFile(channelId, "/$fullName")
+                if (bytes != null) {
+                    if (cached == null) {
+                        fileCache.put(host, cachePath, bytes)
+                    }
+                    val context = getApplication<Application>()
+                    val sharedDir = java.io.File(context.cacheDir, "shared").apply { mkdirs() }
+                    val safeName = dev.tsdroid.ui.component.sanitizeSharedFileName(fileName)
+                    val outFile = java.io.File(sharedDir, safeName)
+                    outFile.writeBytes(bytes)
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        outFile,
+                    )
+                    val ext = safeName.substringAfterLast('.', "").lowercase()
+                    val mimeType = android.webkit.MimeTypeMap.getSingleton()
+                        .getMimeTypeFromExtension(ext) ?: "*/*"
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = mimeType
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    val chooser = Intent.createChooser(shareIntent, "分享 $safeName").apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    withContext(Dispatchers.Main) {
+                        context.startActivity(chooser)
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(getApplication(), R.string.download_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                Log.w(TAG, "shareFileExternally failed for $fileName", e)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(getApplication(), "分享失败：${e.message ?: "未知错误"}", Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                if (_fileTransferState.value === transfer) _fileTransferState.value = null
             }
         }
     }
@@ -1653,10 +1904,19 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
         val channelId = currentChannelId()
         if (channelId == 0L) return
         val path = _currentFilePath.value + fileName
-        viewModelScope.launch {
-            val success = client.uploadFile(channelId, path, data, overwrite = true)
-            if (success) {
-                refreshFileList(afterOperation = true)
+        activeTransferJob?.cancel()
+        val transfer = FileTransferState(fileName, isUpload = true, sizeBytes = data.size.toLong())
+        activeTransferJob = viewModelScope.launch {
+            _fileTransferState.value = transfer
+            try {
+                val success = client.uploadFile(channelId, path, data, overwrite = true)
+                if (success) {
+                    refreshFileList(afterOperation = true)
+                } else {
+                    Toast.makeText(getApplication(), "上传失败：$fileName", Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                if (_fileTransferState.value === transfer) _fileTransferState.value = null
             }
         }
     }
@@ -1669,6 +1929,14 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun disconnect() {
         saveNow()
+        activeTransferJob?.cancel()
+        activeTransferJob = null
+        _fileTransferState.value = null
+        _fileListError.value = null
+        _fileListPermissionDenied.value = false
+        closeAudioPreview()
+        lastAuditChannelId = null
+        lastAuditMembers = emptyList()
         queriedPermChannels.clear()
         // Leaving on purpose means the next connection starts online; a dropout
         // keeps the status and re-applies it (see the state collector above).

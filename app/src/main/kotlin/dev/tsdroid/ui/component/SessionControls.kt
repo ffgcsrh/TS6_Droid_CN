@@ -63,6 +63,7 @@ internal fun SessionHeader(
     onDisconnect: () -> Unit,
     isRecording: Boolean = false,
     onToggleRecording: (() -> Unit)? = null,
+    onChannelInfo: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val style = LocalUiStyle.current
@@ -266,6 +267,13 @@ style == UiStyle.MATERIAL3 -> {
                         MenuAction(R.string.away_status_title, AppIcons.Profile) { menu = false; onStatus() }
                     }
                     MenuAction(R.string.server_info, AppIcons.Info) { menu = false; onInfo() }
+                    if (onChannelInfo != null) {
+                        DropdownMenuItem(
+                            text = { Text("频道信息") },
+                            leadingIcon = { Icon(AppIcons.Channel, null) },
+                            onClick = { menu = false; onChannelInfo() },
+                        )
+                    }
                     if (onToggleRecording != null) {
                         DropdownMenuItem(
                             text = { Text(if (isRecording) "停止录音" else "开始本地录音") },

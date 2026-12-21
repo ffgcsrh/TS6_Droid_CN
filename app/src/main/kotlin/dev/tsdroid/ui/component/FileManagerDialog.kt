@@ -25,28 +25,34 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,12 +72,14 @@ import androidx.compose.ui.zIndex
 import dev.tsdroid.bridge.TsFileEntry
 import dev.tsdroid.han.R
 import dev.tsdroid.ui.icon.AppIcons
+import dev.tsdroid.viewmodel.FileTransferState
 import dev.tslib.Channel
 import dev.tslib.User
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -90,6 +98,9 @@ fun FileManagerDialog(
     isLoading: Boolean,
     users: List<User>,
     permissionHints: Long = 0L,
+    transferState: FileTransferState? = null,
+    errorMessage: String? = null,
+    isPermissionDenied: Boolean = false,
     onNavigateToFolder: (String) -> Unit,
     onNavigateUp: () -> Unit,
     onRefresh: () -> Unit,
@@ -99,6 +110,9 @@ fun FileManagerDialog(
     onCreateDirectory: (String) -> Unit,
     onUploadFile: (String, ByteArray) -> Unit,
     onShareFile: (ShareTarget, String, Long) -> Unit,
+    onCancelTransfer: () -> Unit = {},
+    onPreviewAudio: (String) -> Unit = {},
+    onShareExternal: (String) -> Unit = {},
     onDismiss: () -> Unit,
     onPreviewImage: (String) -> Unit = {},
 ) {
@@ -110,7 +124,9 @@ fun FileManagerDialog(
     val canRename = (permissionHints and Channel.PERM_FILE_RENAME) != 0L
     val canCreateDir = (permissionHints and Channel.PERM_FILE_DIRECTORY_CREATE) != 0L
     val hasHints = permissionHints != 0L
+    val canBrowse = !hasHints || (permissionHints and Channel.PERM_FILE_BROWSE) != 0L
     val canDownload = !hasHints || (permissionHints and Channel.PERM_FILE_DOWNLOAD) != 0L
+    val browseDenied = !canBrowse || isPermissionDenied
     var showNewFolderDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<String?>(null) }
@@ -223,6 +239,13 @@ fun FileManagerDialog(
                     },
                 )
 
+                if (transferState != null) {
+                    TransferProgressBanner(
+                        state = transferState,
+                        onCancel = onCancelTransfer,
+                    )
+                }
+
                 // Content
                 Box(
                     modifier = Modifier
@@ -230,8 +253,26 @@ fun FileManagerDialog(
                         .weight(1f),
                 ) {
                     when {
+                        browseDenied -> {
+                            FileManagerStatePlaceholder(
+                                isError = false,
+                                title = "无权访问文件列表",
+                                subtitle = errorMessage ?: "当前账号在此频道缺少文件浏览权限，无法查看频道文件。",
+                                onRetry = onRefresh,
+                                modifier = Modifier.align(Alignment.Center),
+                            )
+                        }
                         isLoading -> {
                             CircularProgressIndicator(
+                                modifier = Modifier.align(Alignment.Center),
+                            )
+                        }
+                        errorMessage != null -> {
+                            FileManagerStatePlaceholder(
+                                isError = true,
+                                title = "加载失败",
+                                subtitle = errorMessage,
+                                onRetry = onRefresh,
                                 modifier = Modifier.align(Alignment.Center),
                             )
                         }
@@ -252,6 +293,7 @@ fun FileManagerDialog(
                                         onFolderClick = { onNavigateToFolder(entry.name) },
                                         onDownload = { onDownload(entry.name) },
                                         onPreviewImage = { onPreviewImage(entry.name) },
+                                        onPreviewAudio = { onPreviewAudio(entry.name) },
                                         onOpenMenu = { right, bottom ->
                                             menuEntry = entry
                                             menuAnchorRight = right
@@ -283,7 +325,7 @@ fun FileManagerDialog(
             AppCard(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .width(176.dp)
+                    .width(196.dp)
                     .offset {
                         IntOffset(
                             x = (menuAnchorRight - panelOrigin.x - panelSize.width).toInt(),
@@ -297,6 +339,18 @@ fun FileManagerDialog(
             ) {
                 Column {
                     if (entry.isFile && canDownload) {
+                        if (isAudioFileName(entry.name)) {
+                            GlassMenuItem(Icons.Default.AudioFile, "试听音频") {
+                                menuEntry = null
+                                onPreviewAudio(entry.name)
+                            }
+                        }
+                        if (isImageFileName(entry.name)) {
+                            GlassMenuItem(Icons.Default.Image, "预览图片") {
+                                menuEntry = null
+                                onPreviewImage(entry.name)
+                            }
+                        }
                         GlassMenuItem(AppIcons.Download, stringResource(R.string.download)) {
                             menuEntry = null
                             onDownload(entry.name)
@@ -304,6 +358,10 @@ fun FileManagerDialog(
                         GlassMenuItem(Icons.Default.Share, stringResource(R.string.share_in_channel)) {
                             menuEntry = null
                             shareTarget = entry.name to entry.size
+                        }
+                        GlassMenuItem(Icons.Default.OpenInNew, "分享至其他应用") {
+                            menuEntry = null
+                            onShareExternal(entry.name)
                         }
                     }
                     if (canRename) {
@@ -476,6 +534,7 @@ private fun FileEntryRow(
     onFolderClick: () -> Unit,
     onDownload: () -> Unit,
     onPreviewImage: () -> Unit,
+    onPreviewAudio: () -> Unit,
     onOpenMenu: (right: Float, bottom: Float) -> Unit,
 ) {
     val context = LocalContext.current
@@ -485,7 +544,8 @@ private fun FileEntryRow(
             .fillMaxWidth()
             .clickable {
                 if (!entry.isFile) onFolderClick()
-                else if (isImageFile(entry.name)) onPreviewImage()
+                else if (isImageFileName(entry.name)) onPreviewImage()
+                else if (isAudioFileName(entry.name)) onPreviewAudio()
                 else if (canDownload) onDownload()
             }
             .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -494,11 +554,15 @@ private fun FileEntryRow(
         // Icon
         val icon = when {
             !entry.isFile -> AppIcons.Folder
-            isImageFile(entry.name) -> Icons.Default.Image
+            isImageFileName(entry.name) -> Icons.Default.Image
+            isAudioFileName(entry.name) -> Icons.Default.AudioFile
             else -> AppIcons.File
         }
-        val tint = if (!entry.isFile) MaterialTheme.colorScheme.primary
-            else LocalContentColor.current.copy(alpha = 0.78f)
+        val tint = when {
+            !entry.isFile -> MaterialTheme.colorScheme.primary
+            isAudioFileName(entry.name) -> MaterialTheme.colorScheme.tertiary
+            else -> LocalContentColor.current.copy(alpha = 0.78f)
+        }
         Icon(
             icon,
             contentDescription = if (!entry.isFile) stringResource(R.string.folder) else null,
@@ -553,6 +617,101 @@ private fun FileEntryRow(
 }
 
 @Composable
+private fun TransferProgressBanner(
+    state: FileTransferState,
+    onCancel: () -> Unit,
+) {
+    val context = LocalContext.current
+    var elapsedSec by remember(state) { mutableLongStateOf(0L) }
+    LaunchedEffect(state) {
+        while (true) {
+            elapsedSec = ((System.currentTimeMillis() - state.startedAtMs) / 1000L).coerceAtLeast(0L)
+            delay(500)
+        }
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.88f),
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    val action = if (state.isUpload) "正在上传" else "正在下载"
+                    Text(
+                        text = "$action：${state.fileName}",
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val meta = buildString {
+                        if (state.sizeBytes > 0L) {
+                            append(formatFileSize(context, state.sizeBytes))
+                            append(" · ")
+                        }
+                        append("已用时 ")
+                        append(formatTransferElapsed(elapsedSec))
+                    }
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                    )
+                }
+                AppTextButton(onClick = onCancel) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FileManagerStatePlaceholder(
+    isError: Boolean,
+    title: String,
+    subtitle: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = if (isError) AppIcons.Info else AppIcons.Lock,
+            contentDescription = null,
+            tint = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(36.dp),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AppTonalButton(onClick = onRetry) {
+            Text(stringResource(R.string.refresh))
+        }
+    }
+}
+
+@Composable
 private fun InputDialog(
     title: String,
     label: String,
@@ -589,11 +748,6 @@ private fun InputDialog(
             }
         },
     )
-}
-
-private fun isImageFile(name: String): Boolean {
-    val ext = name.substringAfterLast('.', "").lowercase()
-    return ext in setOf("png", "jpg", "jpeg", "gif", "webp", "bmp")
 }
 
 /**

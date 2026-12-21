@@ -1,4 +1,4 @@
-﻿package dev.tsdroid.ui.screen
+package dev.tsdroid.ui.screen
 
 import android.app.Activity
 import android.content.Context
@@ -500,6 +500,12 @@ fun SettingsPage(
                                     subtitle = "时间戳以 24 小时格式显示",
                                     onCheckedChange = { scope.launch { settingsStore.setChat24HourTime(it) } },
                                 )
+                                SettingsSwitchRow(
+                                    label = "显示审核事件",
+                                    checked = prefs.showAuditEvents,
+                                    subtitle = "在频道聊天中显示成员进出频道提示",
+                                    onCheckedChange = { scope.launch { settingsStore.setShowAuditEvents(it) } },
+                                )
                                 Text(stringResource(R.string.preview_privacy), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -721,7 +727,7 @@ private fun OverlaySample() {
 // ── 可复用组件 ──
 
 @Composable
-private fun SettingsSectionTitle(text: String) {
+internal fun SettingsSectionTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,

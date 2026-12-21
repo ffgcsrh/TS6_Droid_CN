@@ -60,6 +60,7 @@ fun UserItem(
     /** The local microphone is on a whisper target set right now. */
     isWhisperModeActive: Boolean = false,
     isSelf: Boolean = false,
+    compact: Boolean = false,
 ) {
     Box(modifier = modifier) {
         Row(
@@ -69,7 +70,7 @@ fun UserItem(
                     onClick = { onClick?.invoke() },
                     onLongClick = { onLongClick?.invoke() },
                 )
-                .padding(vertical = 3.dp, horizontal = 4.dp),
+                .padding(vertical = if (compact) 1.dp else 3.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AvatarWithRing(
@@ -83,9 +84,10 @@ fun UserItem(
                 isRecording = user.isRecording,
                 isInputMuted = user.isInputMuted || !user.hasInputHardware,
                 isOutputMuted = user.isOutputMuted,
+                compact = compact,
             )
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
 
             Text(
                 text = user.nickname,
@@ -191,6 +193,7 @@ private fun AvatarWithRing(
     isInputMuted: Boolean = false,
     isOutputMuted: Boolean = false,
     isWhisperTalking: Boolean = false,
+    compact: Boolean = false,
 ) {
     val ringActive = isTalking || isRecording
     // Amber marks a whisper talker, matching the floating bubble's ring, so a
@@ -208,8 +211,10 @@ private fun AvatarWithRing(
         shape = CircleShape,
     ) else Modifier
 
+    val outerSize = if (compact) 26.dp else 32.dp
+    val innerSize = if (compact) 22.dp else 28.dp
     Box(
-        modifier = Modifier.size(32.dp),
+        modifier = Modifier.size(outerSize),
         contentAlignment = Alignment.Center,
     ) {
         if (avatar != null) {
@@ -217,7 +222,7 @@ private fun AvatarWithRing(
                 bitmap = avatar,
                 contentDescription = null,
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(innerSize)
                     .clip(CircleShape)
                     .then(ringModifier),
                 contentScale = ContentScale.Crop,
@@ -229,7 +234,7 @@ private fun AvatarWithRing(
             val letter = nickname.firstOrNull()?.uppercase() ?: "?"
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(innerSize)
                     .clip(CircleShape)
                     .background(bgColor)
                     .then(ringModifier),
@@ -238,7 +243,7 @@ private fun AvatarWithRing(
                 Text(
                     text = letter,
                     color = Color.White,
-                    fontSize = 13.sp,
+                    fontSize = if (compact) 11.sp else 13.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                 )
