@@ -18,6 +18,10 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -745,5 +749,90 @@ fun ExclusiveOverlayPreviewBadge(
             animate = animate,
             modifier = Modifier.size(34.dp),
         )
+    }
+}
+@Composable
+fun ExclusiveStyledFab(
+    preset: Int,
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+) {
+    val spec = exclusiveThemeOrNull(preset) ?: return
+    val dark = LocalNightMode.current
+    val shape = if (preset == 4) CutCornerShape(10.dp) else exclusiveControlShape(preset)
+    val fillColors = if (dark) spec.navPillDark else spec.navPillLight
+    val borderColors = if (dark) spec.borderColorsDark else spec.borderColorsLight
+    val accent = borderColors.first()
+    val secondary = borderColors.getOrElse(1) { accent }
+
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = Color.Transparent,
+        shadowElevation = 6.dp,
+        modifier = modifier.size(58.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.linearGradient(fillColors), shape)
+                .border(1.5.dp, Brush.linearGradient(borderColors), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val r = size.minDimension * 0.38f
+                val thin = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                when (preset) {
+                    1 -> { // 壳中海：罗盘刻度微饰
+                        drawCircle(accent.copy(alpha = 0.28f), radius = r * 1.05f, style = thin)
+                        for (i in 0 until 4) {
+                            val rad = (i * 90.0 * PI / 180.0)
+                            drawLine(
+                                color = accent.copy(alpha = 0.55f),
+                                start = Offset(cx + (r * 0.86f * cos(rad)).toFloat(), cy + (r * 0.86f * sin(rad)).toFloat()),
+                                end = Offset(cx + (r * 1.15f * cos(rad)).toFloat(), cy + (r * 1.15f * sin(rad)).toFloat()),
+                                strokeWidth = 1.4.dp.toPx(),
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                    }
+                    2 -> { // 故梦罅隙间：斜角拼图星点微饰
+                        drawCircle(Color.White.copy(alpha = 0.38f), radius = 2.4.dp.toPx(), center = Offset(size.width * 0.22f, size.height * 0.22f))
+                        drawCircle(secondary.copy(alpha = 0.52f), radius = 2.4.dp.toPx(), center = Offset(size.width * 0.78f, size.height * 0.78f))
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.26f),
+                            startAngle = 190f,
+                            sweepAngle = 70f,
+                            useCenter = false,
+                            topLeft = Offset(cx - r, cy - r),
+                            size = Size(r * 2f, r * 2f),
+                            style = thin,
+                        )
+                    }
+                    3 -> { // 曲线的居所：高迪拱顶弧线与马赛克金点
+                        val arch = Path().apply {
+                            moveTo(size.width * 0.16f, size.height * 0.54f)
+                            quadraticTo(cx, size.height * 0.04f, size.width * 0.84f, size.height * 0.54f)
+                        }
+                        drawPath(arch, color = secondary.copy(alpha = 0.42f), style = thin)
+                        drawCircle(secondary.copy(alpha = 0.55f), radius = 2.dp.toPx(), center = Offset(size.width * 0.22f, size.height * 0.80f))
+                        drawCircle(secondary.copy(alpha = 0.55f), radius = 2.dp.toPx(), center = Offset(size.width * 0.78f, size.height * 0.80f))
+                    }
+                    4 -> { // 37 · 线与数：八边形内嵌黄金菱晶线框
+                        drawPolygon(cx, cy, r * 1.06f, 4, -90f, secondary.copy(alpha = 0.48f), thin)
+                        drawPolygon(cx, cy, r * 1.02f, 8, -67.5f, accent.copy(alpha = 0.26f), thin)
+                    }
+                }
+            }
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = contentDescription,
+                tint = Color.White,
+                modifier = Modifier.size(26.dp),
+            )
+        }
     }
 }
