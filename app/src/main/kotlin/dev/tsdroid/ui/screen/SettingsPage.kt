@@ -492,7 +492,7 @@ fun SettingsPage(
                                     icon = AppIcons.Palette,
                                     label = R.string.app_theme,
                                     open = onSection,
-                                    badge = stringResource(uiStyleLabelRes(prefs.style)),
+                                    badge = dev.tsdroid.ui.theme.exclusiveThemeOrNull(prefs.themePreset)?.let { "专属 · ${it.title}" } ?: stringResource(uiStyleLabelRes(prefs.style)),
                                 )
                                 SectionLink(AppIcons.Overlay, R.string.overlay_title, onSection)
                             }
@@ -544,11 +544,12 @@ private fun SectionLink(
     val style = LocalUiStyle.current
     val neu = LocalNeuPalette.current
     val colors = MaterialTheme.colorScheme
+    val prefs = LocalAppearance.current
     Row(
         Modifier.fillMaxWidth().clickable { open(label) }.heightIn(min = 58.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val iconShape = RoundedCornerShape(12.dp)
+        val iconShape = dev.tsdroid.ui.theme.exclusiveSmallShape(prefs.themePreset, RoundedCornerShape(12.dp))
         Box(
             modifier = Modifier
                 .size(36.dp)
@@ -570,13 +571,14 @@ private fun SectionLink(
         }
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         if (badge != null) {
+            val badgeShape = dev.tsdroid.ui.theme.exclusiveSmallShape(prefs.themePreset, CircleShape)
             val badgeModifier = if (style == UiStyle.NEUMORPHISM && neu != null) {
                 Modifier
-                    .neuSurface(neu, CircleShape, NeuSurfaceStyle.Inset, elevation = 2.5.dp)
+                    .neuSurface(neu, badgeShape, NeuSurfaceStyle.Inset, elevation = 2.5.dp)
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             } else {
                 Modifier
-                    .background(colors.secondaryContainer, CircleShape)
+                    .background(colors.secondaryContainer, badgeShape)
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             }
             Box(badgeModifier) {
@@ -617,12 +619,12 @@ private fun OverlaySample() {
             androidx.compose.ui.graphics.Brush.linearGradient(
                 listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceContainerHighest),
             ),
-            RoundedCornerShape(sampleRadius),
+            dev.tsdroid.ui.theme.exclusiveCardShape(prefs.themePreset, sampleRadius.value.toInt()),
         ).padding(16.dp), contentAlignment = Alignment.CenterEnd,
     ) {
         AppCard(
             Modifier.clickable { collapsed = !collapsed }.graphicsLayer { alpha = prefs.overlayOpacity / 100f },
-            shape = if (collapsed) CircleShape else RoundedCornerShape(sampleRadius),
+            shape = if (collapsed) CircleShape else dev.tsdroid.ui.theme.exclusiveCardShape(prefs.themePreset, sampleRadius.value.toInt()),
         ) {
             if (collapsed) {
                 Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
