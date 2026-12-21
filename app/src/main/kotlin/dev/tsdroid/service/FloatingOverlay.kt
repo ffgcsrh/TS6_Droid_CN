@@ -459,15 +459,15 @@ private fun CollapsedBubble(
             } else MaterialTheme.colorScheme.primaryContainer,
             border = BorderStroke(
                 width = when {
-                    talking -> 2.5.dp
-                    speaking -> 2.dp
+                    talking -> 2.6.dp
+                    speaking -> 2.6.dp
                     exclusive != null -> 1.6.dp
                     else -> 1.dp
                 },
                 color = when {
                     whisperTint -> WhisperAmber
                     talking -> liveColor
-                    speaking -> MaterialTheme.colorScheme.primary
+                    speaking -> if (exBorderColors != null) exBorderColors.getOrElse(1) { MaterialTheme.colorScheme.primary } else MaterialTheme.colorScheme.primary
                     exBorderColors != null -> exBorderColors.first().copy(alpha = 0.85f)
                     else -> MaterialTheme.colorScheme.primary.copy(alpha = .34f)
                 },
