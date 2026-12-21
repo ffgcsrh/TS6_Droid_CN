@@ -440,7 +440,7 @@ private fun M3BottomNavBar(
                                             .graphicsLayer {
                                                 scaleX = if (active) 1.18f else 1.05f
                                                 scaleY = if (active) 1.18f else 1.05f
-                                                alpha = if (active) 1f else 0.72f
+                                                this.alpha = if (active) 1f else 0.72f
                                             },
                                     )
                                 } else {
