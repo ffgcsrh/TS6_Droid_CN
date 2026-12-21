@@ -2,6 +2,10 @@ package dev.tsdroid.ui.component
 
 import androidx.compose.animation.core.tween
 import dev.tsdroid.data.UiStyle
+import dev.tsdroid.data.Appearance
+import dev.tsdroid.data.SettingsStore
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
 import dev.tsdroid.ui.theme.LocalAppearance
 import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalUiStyle
@@ -105,7 +109,9 @@ fun ChatView(
     val today = LocalDate.now(zone)
     val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     fun day(message: ChatMessage) = Instant.ofEpochMilli(message.timestamp).atZone(zone).toLocalDate()
-
+    val context = LocalContext.current
+    val settingsStore = remember(context) { SettingsStore(context) }
+    val appearance by settingsStore.appearance.collectAsState(initial = Appearance())
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
@@ -156,6 +162,7 @@ fun ChatView(
                 showLinkThumbnails = showLinkThumbnails,
                 autoLoadImages = autoLoadImages,
                 onDownload = onDownload,
+                use24HourTime = appearance.chat24HourTime,
             )
         }
     }
