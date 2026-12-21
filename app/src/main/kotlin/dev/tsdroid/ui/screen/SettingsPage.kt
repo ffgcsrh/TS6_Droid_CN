@@ -339,6 +339,7 @@ fun SettingsPage(
                                     }
                                     SettingsSwitchRow("进出频道提示音", prefs.soundCuesChannelEvents) { update(prefs.copy(soundCuesChannelEvents = it)) }
                                     SettingsSwitchRow("开关麦提示音", prefs.soundCuesMuteToggle) { update(prefs.copy(soundCuesMuteToggle = it)) }
+                                    SettingsSwitchRow("收到消息与戳人提示音", prefs.soundCueMessageEnabled, subtitle = "收到频道/私聊消息或戳人时播放提示音") { scope.launch { settingsStore.setSoundCueMessageEnabled(it) } }
                                     SettingsSectionTitle("自定义提示音")
                                     Text(
                                         text = "可导入电脑客户端的 .wav 等音频文件替换内置提示音",
@@ -492,6 +493,12 @@ fun SettingsPage(
                                     label = stringResource(R.string.received_previews),
                                     checked = receivedPreviews,
                                     onCheckedChange = { scope.launch { settingsStore.setReceivedPreviews(it) } },
+                                )
+                                SettingsSwitchRow(
+                                    label = "将时间戳格式化为 24 小时制",
+                                    checked = prefs.chat24HourTime,
+                                    subtitle = "时间戳以 24 小时格式显示",
+                                    onCheckedChange = { scope.launch { settingsStore.setChat24HourTime(it) } },
                                 )
                                 Text(stringResource(R.string.preview_privacy), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
