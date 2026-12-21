@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -69,6 +70,10 @@ import dev.tsdroid.ui.theme.LocalAppearance
 import dev.tsdroid.ui.theme.LocalNeuPalette
 import dev.tsdroid.ui.theme.LocalUiStyle
 import dev.tsdroid.ui.theme.NeuSurfaceStyle
+import dev.tsdroid.ui.theme.exclusiveCardShape
+import dev.tsdroid.ui.theme.exclusiveControlShape
+import dev.tsdroid.ui.theme.exclusiveSmallShape
+import dev.tsdroid.ui.theme.exclusiveThemeOrNull
 import dev.tsdroid.ui.theme.neuSurface
 
 /**
@@ -411,6 +416,7 @@ fun AppFilterChip(
             label = label,
             modifier = modifier,
             enabled = enabled,
+            shape = exclusiveSmallShape(LocalAppearance.current.themePreset, RoundedCornerShape(8.dp)),
         )
         return
     }
@@ -477,6 +483,7 @@ fun AppPrimaryButton(
             onClick = onClick,
             modifier = modifier,
             enabled = enabled,
+            shape = exclusiveControlShape(LocalAppearance.current.themePreset, ButtonDefaults.shape),
             contentPadding = contentPadding,
             content = content,
         )
@@ -542,6 +549,7 @@ fun AppTonalButton(
                 onClick = onClick,
                 modifier = modifier,
                 enabled = enabled,
+                shape = exclusiveControlShape(LocalAppearance.current.themePreset, ButtonDefaults.shape),
                 contentPadding = contentPadding,
                 content = content,
             )
@@ -550,6 +558,7 @@ fun AppTonalButton(
                 onClick = onClick,
                 modifier = modifier,
                 enabled = enabled,
+                shape = exclusiveControlShape(LocalAppearance.current.themePreset, ButtonDefaults.shape),
                 contentPadding = contentPadding,
                 content = content,
             )
@@ -613,6 +622,7 @@ fun AppTextButton(
             onClick = onClick,
             modifier = modifier,
             enabled = enabled,
+            shape = exclusiveControlShape(LocalAppearance.current.themePreset, ButtonDefaults.textShape),
             content = content,
         )
         return
@@ -842,7 +852,7 @@ fun AppTextField(
             keyboardOptions = keyboardOptions,
             singleLine = singleLine,
             maxLines = maxLines,
-            shape = RoundedCornerShape(12.dp),
+            shape = if (exclusiveThemeOrNull(LocalAppearance.current.themePreset) != null) exclusiveCardShape(LocalAppearance.current.themePreset, 12) else RoundedCornerShape(12.dp),
         )
     } else {
         OutlinedTextField(
