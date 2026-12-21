@@ -20,6 +20,8 @@ enum class SoundCue(val displayName: String) {
     LEAVE_CHANNEL("离开频道"),
     MIC_MUTE("静音麦克风"),
     MIC_UNMUTE("取消静音"),
+    MESSAGE_RECEIVED("收到聊天消息"),
+    POKE_RECEIVED("收到戳人提示"),
 }
 
 class SoundCuePlayer(private val context: Context) {
@@ -35,6 +37,13 @@ class SoundCuePlayer(private val context: Context) {
 
     @Volatile
     var muteToggleEnabled: Boolean = true
+
+    @Volatile
+    private var messageCuesEnabled: Boolean = true
+
+    fun setMessageCuesEnabled(enabled: Boolean) {
+        messageCuesEnabled = enabled
+    }
 
     private val executor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "SoundCuePlayer").apply { isDaemon = true }
@@ -53,6 +62,7 @@ class SoundCuePlayer(private val context: Context) {
                 SoundCue.JOIN_CHANNEL, SoundCue.LEAVE_CHANNEL,
                 -> if (!channelEventsEnabled) return
                 SoundCue.MIC_MUTE, SoundCue.MIC_UNMUTE -> if (!muteToggleEnabled) return
+                SoundCue.MESSAGE_RECEIVED, SoundCue.POKE_RECEIVED -> if (!messageCuesEnabled) return
             }
             val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             if (audioManager != null && audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
@@ -154,6 +164,15 @@ class SoundCuePlayer(private val context: Context) {
             )
             SoundCue.MIC_MUTE -> listOf(ToneNote(420.0, 52, 0))
             SoundCue.MIC_UNMUTE -> listOf(ToneNote(660.0, 52, 0))
+            SoundCue.MESSAGE_RECEIVED -> listOf(
+                ToneNote(660.0, 55, 22),
+                ToneNote(880.0, 85, 0),
+            )
+            SoundCue.POKE_RECEIVED -> listOf(
+                ToneNote(880.0, 55, 22),
+                ToneNote(1046.0, 55, 22),
+                ToneNote(1318.0, 95, 0),
+            )
         }
         val totalSamples = notes.sumOf { ((it.durationMs + it.gapMs) * SAMPLE_RATE) / 1000 }
         val out = ShortArray(totalSamples)
