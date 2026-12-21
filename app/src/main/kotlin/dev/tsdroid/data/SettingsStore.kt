@@ -92,6 +92,8 @@ val soundCuesEnabled: Boolean = true,
 val soundCuesVolume: Int = 70,
 val soundCuesChannelEvents: Boolean = true,
 val soundCuesMuteToggle: Boolean = true,
+val soundCueMessageEnabled: Boolean = true,
+val chat24HourTime: Boolean = true,
 val duckOnTalkPercent: Int = 0,
 )
 
@@ -133,6 +135,8 @@ private val soundCuesEnabledKey = booleanPreferencesKey("sound_cues_enabled")
 private val soundCuesVolumeKey = intPreferencesKey("sound_cues_volume")
 private val soundCuesChannelEventsKey = booleanPreferencesKey("sound_cues_channel_events")
 private val soundCuesMuteToggleKey = booleanPreferencesKey("sound_cues_mute_toggle")
+private val soundCueMessageEnabledKey = booleanPreferencesKey("sound_cue_message_enabled")
+private val chat24HourTimeKey = booleanPreferencesKey("chat_24_hour_time")
 private val AUDIO_DUCK_ON_TALK_PERCENT = intPreferencesKey("audio_duck_on_talk_percent")
 
 class SettingsStore(private val context: Context) {
@@ -176,6 +180,8 @@ class SettingsStore(private val context: Context) {
             soundCuesVolume = (p[soundCuesVolumeKey] ?: 70).coerceIn(0, 100),
             soundCuesChannelEvents = p[soundCuesChannelEventsKey] ?: true,
             soundCuesMuteToggle = p[soundCuesMuteToggleKey] ?: true,
+            soundCueMessageEnabled = p[soundCueMessageEnabledKey] ?: true,
+            chat24HourTime = p[chat24HourTimeKey] ?: true,
             duckOnTalkPercent = (p[AUDIO_DUCK_ON_TALK_PERCENT] ?: 0).coerceIn(0, 80),
         )
     }.distinctUntilChanged()
@@ -220,8 +226,18 @@ class SettingsStore(private val context: Context) {
             p[soundCuesVolumeKey] = value.soundCuesVolume.coerceIn(0, 100)
             p[soundCuesChannelEventsKey] = value.soundCuesChannelEvents
             p[soundCuesMuteToggleKey] = value.soundCuesMuteToggle
+            p[soundCueMessageEnabledKey] = value.soundCueMessageEnabled
+            p[chat24HourTimeKey] = value.chat24HourTime
             p[AUDIO_DUCK_ON_TALK_PERCENT] = value.duckOnTalkPercent.coerceIn(0, 80)
         }
+    }
+
+    suspend fun setSoundCueMessageEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[soundCueMessageEnabledKey] = enabled }
+    }
+
+    suspend fun setChat24HourTime(enabled: Boolean) {
+        context.settingsDataStore.edit { it[chat24HourTimeKey] = enabled }
     }
 
     suspend fun setDuckOnTalkPercent(percent: Int) {
