@@ -1,6 +1,8 @@
 package dev.tsdroid.ui.component
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +44,8 @@ fun SendPokeDialog(
     targetNickname: String,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
+    recentHistory: List<String> = emptyList(),
+    cooldownError: String? = null,
 ) {
     var text by remember(targetNickname) { mutableStateOf("") }
     val normalized = PokeRules.normalizeMessage(text)
@@ -64,6 +68,14 @@ fun SendPokeDialog(
                     isError = tooLong,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 )
+                if (!cooldownError.isNullOrBlank()) {
+                    Text(
+                        text = cooldownError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -77,6 +89,32 @@ fun SendPokeDialog(
                             onClick = { text = phrase },
                             label = { Text(phrase) },
                         )
+                    }
+                }
+                if (recentHistory.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                RoundedCornerShape(10.dp),
+                            )
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "最近戳人记录",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        recentHistory.take(5).forEach { entry ->
+                            Text(
+                                text = entry,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
                 Row(
