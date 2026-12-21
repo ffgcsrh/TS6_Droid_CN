@@ -86,6 +86,12 @@ val themeShowChibi: Boolean = true,
 val themeUdimoNav: Boolean = true,
 val themeMotion: Boolean = true,
 val avoidMediaFocusSteal: Boolean = true,
+val aecEnabled: Boolean = true,
+val agcEnabled: Boolean = false,
+val soundCuesEnabled: Boolean = true,
+val soundCuesVolume: Int = 70,
+val soundCuesChannelEvents: Boolean = true,
+val soundCuesMuteToggle: Boolean = true,
 )
 
 private val styleKey = stringPreferencesKey("theme_style")
@@ -120,6 +126,12 @@ private val themeShowChibiKey = booleanPreferencesKey("theme_show_chibi")
 private val themeUdimoNavKey = booleanPreferencesKey("theme_udimo_nav")
 private val themeMotionKey = booleanPreferencesKey("theme_motion")
 private val avoidMediaFocusStealKey = booleanPreferencesKey("audio_avoid_media_focus_steal")
+private val aecEnabledKey = booleanPreferencesKey("audio_aec_enabled")
+private val agcEnabledKey = booleanPreferencesKey("audio_agc_enabled")
+private val soundCuesEnabledKey = booleanPreferencesKey("sound_cues_enabled")
+private val soundCuesVolumeKey = intPreferencesKey("sound_cues_volume")
+private val soundCuesChannelEventsKey = booleanPreferencesKey("sound_cues_channel_events")
+private val soundCuesMuteToggleKey = booleanPreferencesKey("sound_cues_mute_toggle")
 
 class SettingsStore(private val context: Context) {
     val appearance = context.settingsDataStore.data.map { p ->
@@ -156,6 +168,12 @@ class SettingsStore(private val context: Context) {
             themeUdimoNav = p[themeUdimoNavKey] ?: true,
             themeMotion = p[themeMotionKey] ?: true,
             avoidMediaFocusSteal = p[avoidMediaFocusStealKey] ?: true,
+            aecEnabled = p[aecEnabledKey] ?: true,
+            agcEnabled = p[agcEnabledKey] ?: false,
+            soundCuesEnabled = p[soundCuesEnabledKey] ?: true,
+            soundCuesVolume = (p[soundCuesVolumeKey] ?: 70).coerceIn(0, 100),
+            soundCuesChannelEvents = p[soundCuesChannelEventsKey] ?: true,
+            soundCuesMuteToggle = p[soundCuesMuteToggleKey] ?: true,
         )
     }.distinctUntilChanged()
 
@@ -193,6 +211,12 @@ class SettingsStore(private val context: Context) {
             p[themeUdimoNavKey] = value.themeUdimoNav
             p[themeMotionKey] = value.themeMotion
             p[avoidMediaFocusStealKey] = value.avoidMediaFocusSteal
+            p[aecEnabledKey] = value.aecEnabled
+            p[agcEnabledKey] = value.agcEnabled
+            p[soundCuesEnabledKey] = value.soundCuesEnabled
+            p[soundCuesVolumeKey] = value.soundCuesVolume.coerceIn(0, 100)
+            p[soundCuesChannelEventsKey] = value.soundCuesChannelEvents
+            p[soundCuesMuteToggleKey] = value.soundCuesMuteToggle
         }
     }
 
