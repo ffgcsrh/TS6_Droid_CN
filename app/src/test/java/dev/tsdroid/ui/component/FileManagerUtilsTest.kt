@@ -32,6 +32,8 @@ class FileManagerUtilsTest {
         assertEquals("sound.wav", sanitizeSharedFileName("dir\\sound.wav"))
         assertEquals("file", sanitizeSharedFileName("   "))
         assertEquals("clean.txt", sanitizeSharedFileName("clean\u0000.txt"))
+        assertEquals("file", sanitizeSharedFileName("."))
+        assertEquals("file", sanitizeSharedFileName(".."))
     }
 
     @Test

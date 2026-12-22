@@ -36,19 +36,20 @@ object InAppUpdater {
         fileName: String = "update.apk",
         onProgress: (DownloadProgress) -> Unit = {},
     ): Boolean = withContext(Dispatchers.IO) {
+        var conn: HttpURLConnection? = null
         try {
             onProgress(DownloadProgress(DownloadState.DOWNLOADING, 0f))
 
+            val safeName = dev.tsdroid.ui.component.sanitizeSharedFileName(fileName)
             val cacheDir = File(context.cacheDir, "updates").also { it.mkdirs() }
-            val apkFile = File(cacheDir, fileName)
+            val apkFile = File(cacheDir, safeName)
 
             val url = URL(downloadUrl)
-            val conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 15000
-            conn.readTimeout = 60000
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000
+                readTimeout = 60000
+            }
 
-            // contentLength is -1 when the server streams chunked; only
-            // report progress when the total size is actually known
             val totalSize = conn.contentLengthLong
             var downloaded = 0L
 
@@ -68,7 +69,6 @@ object InAppUpdater {
                     }
                 }
             }
-            conn.disconnect()
 
             onProgress(DownloadProgress(DownloadState.DOWNLOADING, 1f))
 
@@ -80,6 +80,8 @@ object InAppUpdater {
             Log.e(TAG, "Download/install failed", e)
             onProgress(DownloadProgress(DownloadState.FAILED, error = e.message ?: "下载失败"))
             false
+        } finally {
+            conn?.disconnect()
         }
     }
 
@@ -91,6 +93,7 @@ object InAppUpdater {
         )
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
+            clipData = android.content.ClipData.newRawUri(apkFile.name, uri)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }

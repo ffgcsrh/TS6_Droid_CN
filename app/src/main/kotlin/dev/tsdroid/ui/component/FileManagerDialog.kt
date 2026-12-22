@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.CircularProgressIndicator
@@ -359,7 +359,7 @@ fun FileManagerDialog(
                             menuEntry = null
                             shareTarget = entry.name to entry.size
                         }
-                        GlassMenuItem(Icons.Default.OpenInNew, "分享至其他应用") {
+                        GlassMenuItem(Icons.AutoMirrored.Filled.OpenInNew, "分享至其他应用") {
                             menuEntry = null
                             onShareExternal(entry.name)
                         }

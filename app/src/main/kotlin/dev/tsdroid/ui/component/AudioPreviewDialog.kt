@@ -44,6 +44,7 @@ fun AudioPreviewDialog(
 ) {
     var isPlaying by remember { mutableStateOf(false) }
     var isReady by remember { mutableStateOf(false) }
+    var isSeeking by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var positionMs by remember { mutableIntStateOf(0) }
     var durationMs by remember { mutableIntStateOf(0) }
@@ -53,20 +54,30 @@ fun AudioPreviewDialog(
     }
 
     DisposableEffect(player) {
+        var disposed = false
         try {
             player.setDataSource(localFile.absolutePath)
             player.setOnPreparedListener { mp ->
-                durationMs = mp.duration.coerceAtLeast(0)
-                isReady = true
-                mp.start()
-                isPlaying = true
+                if (disposed) return@setOnPreparedListener
+                runCatching {
+                    durationMs = mp.duration.coerceAtLeast(0)
+                    isReady = true
+                    mp.start()
+                    isPlaying = true
+                }.onFailure {
+                    loadError = "无法开始播放该音频文件"
+                    isPlaying = false
+                    isReady = false
+                }
             }
-            player.setOnCompletionListener {
+            player.setOnCompletionListener { mp ->
+                if (disposed) return@setOnCompletionListener
                 isPlaying = false
                 positionMs = 0
-                runCatching { it.seekTo(0) }
+                runCatching { mp.seekTo(0) }
             }
             player.setOnErrorListener { _, _, _ ->
+                if (disposed) return@setOnErrorListener true
                 loadError = "无法解码或播放该音频文件"
                 isPlaying = false
                 isReady = false
@@ -77,6 +88,7 @@ fun AudioPreviewDialog(
             loadError = "读取音频失败：${e.message ?: "未知错误"}"
         }
         onDispose {
+            disposed = true
             runCatching {
                 if (player.isPlaying) player.stop()
             }
@@ -84,8 +96,8 @@ fun AudioPreviewDialog(
         }
     }
 
-    LaunchedEffect(isPlaying, isReady) {
-        while (isPlaying && isReady) {
+    LaunchedEffect(isPlaying, isReady, isSeeking) {
+        while (isPlaying && isReady && !isSeeking) {
             positionMs = runCatching { player.currentPosition }.getOrDefault(positionMs)
             delay(200)
         }
@@ -131,12 +143,14 @@ fun AudioPreviewDialog(
                     AppSlider(
                         value = positionMs.coerceIn(0, safeDuration).toFloat(),
                         onValueChange = { next ->
+                            isSeeking = true
                             positionMs = next.toInt()
                         },
                         onValueChangeFinished = {
                             if (isReady) {
                                 runCatching { player.seekTo(positionMs) }
                             }
+                            isSeeking = false
                         },
                         valueRange = 0f..safeDuration.toFloat(),
                         enabled = isReady,

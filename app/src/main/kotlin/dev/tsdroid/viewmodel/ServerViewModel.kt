@@ -1860,6 +1860,7 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = mimeType
                         putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = android.content.ClipData.newRawUri(safeName, uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     val chooser = Intent.createChooser(shareIntent, "分享 $safeName").apply {

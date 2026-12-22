@@ -76,42 +76,51 @@ class SoundCuePlayer(private val context: Context) {
         }
         val playVol = if (force && vol <= 0.05f) 0.7f else vol
 
-        executor.execute {
-            val customFile = customFileFor(context, cue)
-            if (customFile.exists() && customFile.length() > 0L) {
-                val played = runCatching {
-                    playCustomFile(customFile, playVol)
-                }.onFailure {
-                    Log.w(TAG, "Custom cue failed for $cue, falling back to synthesized", it)
-                }.getOrDefault(false)
-                if (played) return@execute
+        if (executor.isShutdown) return
+        try {
+            executor.execute {
+                val customFile = customFileFor(context, cue)
+                if (customFile.exists() && customFile.length() > 0L) {
+                    val played = runCatching {
+                        playCustomFile(customFile, playVol)
+                    }.onFailure {
+                        Log.w(TAG, "Custom cue failed for $cue, falling back to synthesized", it)
+                    }.getOrDefault(false)
+                    if (played) return@execute
+                }
+                var track: AudioTrack? = null
+                try {
+                    val pcm = synthesize(cue, playVol)
+                    val attrs = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                    val format = AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                    track = AudioTrack.Builder()
+                        .setAudioAttributes(attrs)
+                        .setAudioFormat(format)
+                        .setBufferSizeInBytes(pcm.size * 2)
+                        .setTransferMode(AudioTrack.MODE_STATIC)
+                        .build()
+                    track.write(pcm, 0, pcm.size)
+                    track.play()
+                    val durationMs = (pcm.size * 1000L) / SAMPLE_RATE
+                    Thread.sleep(durationMs + 60L)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to play cue=$cue", e)
+                } finally {
+                    track?.let {
+                        runCatching { it.stop() }
+                        runCatching { it.release() }
+                    }
+                }
             }
-            runCatching {
-                val pcm = synthesize(cue, playVol)
-                val attrs = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-                val format = AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build()
-                val track = AudioTrack.Builder()
-                    .setAudioAttributes(attrs)
-                    .setAudioFormat(format)
-                    .setBufferSizeInBytes(pcm.size * 2)
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .build()
-                track.write(pcm, 0, pcm.size)
-                track.play()
-                val durationMs = (pcm.size * 1000L) / SAMPLE_RATE
-                Thread.sleep(durationMs + 60L)
-                track.stop()
-                track.release()
-            }.onFailure {
-                Log.w(TAG, "Failed to play cue=$cue", it)
-            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            // Player was already released.
         }
     }
 

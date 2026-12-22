@@ -37,4 +37,17 @@ class UpdateCheckerNewerVersionTest {
         assertTrue(UpdateChecker.isNewerVersion("2.1.4-beta", "2.1.5"))
         assertFalse(UpdateChecker.isNewerVersion("2.1.4", "2.1.4-rc1"))
     }
+
+    @Test
+    fun `stable release is newer than matching han test build`() {
+        assertTrue(UpdateChecker.isNewerVersion("2.2.4-Han-test.14", "2.2.4-Han"))
+        assertTrue(UpdateChecker.isNewerVersion("2.2.4-Han-test.14", "2.2.5-Han"))
+        assertFalse(UpdateChecker.isNewerVersion("2.2.4-Han", "2.2.4-Han-test.15"))
+    }
+
+    @Test
+    fun `higher han test number is newer`() {
+        assertTrue(UpdateChecker.isNewerVersion("2.2.4-Han-test.9", "2.2.4-Han-test.10"))
+        assertFalse(UpdateChecker.isNewerVersion("2.2.4-Han-test.14", "2.2.4-Han-test.14"))
+    }
 }

@@ -25,42 +25,39 @@ data class CheckResult(
 
 object UpdateChecker {
     private const val TAG = "UpdateChecker"
-    private const val REPO = "L0ckS3N/TS6_Droid_CN"
+    private const val REPO = "ffgcsrh/TS6_Droid_CN"
     private const val API_URL = "https://api.github.com/repos/$REPO/releases/latest"
 
     suspend fun checkForUpdate(currentVersionName: String): CheckResult = withContext(Dispatchers.IO) {
+        var conn: HttpURLConnection? = null
         try {
             val url = URL(API_URL)
-            val conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 10000
-            conn.readTimeout = 10000
-            conn.setRequestProperty("Accept", "application/vnd.github.v3+json")
-            conn.setRequestProperty("User-Agent", "TS6-Droid/2.0")
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000
+                readTimeout = 10000
+                setRequestProperty("Accept", "application/vnd.github.v3+json")
+                setRequestProperty("User-Agent", "TS6-Droid/2.0")
+            }
 
             if (conn.responseCode != 200) {
-                conn.disconnect()
                 return@withContext CheckResult(null, "服务器返回 ${conn.responseCode}")
             }
 
             val json = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
 
             val obj = JSONObject(json)
             val tagName = obj.optString("tag_name", "")
-            val versionName = tagName.removePrefix("v").removeSuffix("-Han")
+            val versionName = tagName.removePrefix("v")
             val body = obj.optString("body", "")
 
-            // Compare versions properly — strip -Han suffix first
             if (!isNewerVersion(currentVersionName, versionName)) {
                 return@withContext CheckResult(null, null) // no update, no error
             }
 
-            val assets = obj.getJSONArray("assets")
+            val assets = obj.optJSONArray("assets") ?: org.json.JSONArray()
             val downloadUrl: String
             val apkSize: Long
-            // Pick the .apk asset explicitly — a release can also carry
-            // checksums or other files alongside the APK
-            var apkAsset: org.json.JSONObject? = null
+            var apkAsset: JSONObject? = null
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 if (asset.optString("browser_download_url", "").endsWith(".apk", ignoreCase = true)) {
@@ -72,7 +69,6 @@ object UpdateChecker {
                 downloadUrl = apkAsset.optString("browser_download_url", "")
                 apkSize = apkAsset.optLong("size", 0L)
             } else {
-                // No APK uploaded yet — provide fallback to releases page
                 downloadUrl = "https://github.com/$REPO/releases/tag/$tagName"
                 apkSize = 0L
             }
@@ -80,7 +76,7 @@ object UpdateChecker {
             CheckResult(
                 UpdateInfo(
                     tagName = tagName,
-                    versionName = versionName,
+                    versionName = versionName.removeSuffix("-Han"),
                     changelog = body,
                     downloadUrl = downloadUrl,
                     apkSize = apkSize,
@@ -90,23 +86,45 @@ object UpdateChecker {
         } catch (e: Exception) {
             Log.e(TAG, "Update check failed", e)
             CheckResult(null, e.message ?: "网络请求失败")
+        } finally {
+            conn?.disconnect()
         }
+    }
+
+    private data class ParsedVersion(
+        val numbers: List<Int>,
+        val isPrerelease: Boolean,
+        val preNumber: Int?,
+    )
+
+    private fun parseVersion(raw: String): ParsedVersion {
+        val trimmed = raw.trim().removePrefix("v")
+        val core = trimmed.substringBefore('-')
+        val suffix = trimmed.substringAfter('-', missingDelimiterValue = "")
+        val numbers = core.split(".").map { it.toIntOrNull() ?: 0 }
+        // "-Han" alone is a stable channel marker, not a prerelease tag.
+        val isPre = suffix.isNotEmpty() && !suffix.equals("Han", ignoreCase = true)
+        val preNum = if (isPre) Regex("(\\d+)$").find(suffix)?.groupValues?.get(1)?.toIntOrNull() else null
+        return ParsedVersion(numbers, isPre, preNum)
     }
 
     // internal so the unit tests can exercise the comparison directly
     internal fun isNewerVersion(current: String, latest: String): Boolean {
-        val currentClean = current.removeSuffix("-Han")
-        val latestClean = latest.removeSuffix("-Han")
+        val cur = parseVersion(current)
+        val lat = parseVersion(latest)
 
-        val currentParts = currentClean.split(".").mapNotNull { it.toIntOrNull() }
-        val latestParts = latestClean.split(".").mapNotNull { it.toIntOrNull() }
-
-        val maxLen = maxOf(currentParts.size, latestParts.size)
+        val maxLen = maxOf(cur.numbers.size, lat.numbers.size)
         for (i in 0 until maxLen) {
-            val c = currentParts.getOrElse(i) { 0 }
-            val l = latestParts.getOrElse(i) { 0 }
+            val c = cur.numbers.getOrElse(i) { 0 }
+            val l = lat.numbers.getOrElse(i) { 0 }
             if (l > c) return true
             if (l < c) return false
+        }
+        // Same core version: stable > prerelease; among prereleases compare trailing number if both have one.
+        if (cur.isPrerelease && !lat.isPrerelease) return true
+        if (!cur.isPrerelease && lat.isPrerelease) return false
+        if (cur.isPrerelease && lat.isPrerelease && cur.preNumber != null && lat.preNumber != null) {
+            return lat.preNumber > cur.preNumber
         }
         return false
     }

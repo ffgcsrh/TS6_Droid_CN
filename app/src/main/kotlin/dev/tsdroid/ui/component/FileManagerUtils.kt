@@ -15,7 +15,7 @@ internal fun isAudioFileName(name: String): Boolean {
 
 internal fun sanitizeSharedFileName(raw: String): String {
     val leaf = raw.replace('\\', '/').substringAfterLast('/').replace("\u0000", "").trim()
-    return leaf.ifEmpty { "file" }
+    return if (leaf.isEmpty() || leaf == "." || leaf == "..") "file" else leaf
 }
 
 internal fun isPermissionDeniedError(message: String): Boolean {
